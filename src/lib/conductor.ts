@@ -3,7 +3,7 @@ import { probeLocal, type LocalSnapshot } from "./local-agent";
 import type { DatacenterModel } from "./types";
 
 export const LOCAL_BIND = "127.0.0.1:8787";
-export const DESK_BIND = "0.0.0.0:8788";
+export const DESK_BIND = "127.0.0.1:8788";
 export const CONDUCTOR_LOCAL = `http://${LOCAL_BIND}`;
 export const CONDUCTOR_CHANNEL = "honesty-conductor";
 

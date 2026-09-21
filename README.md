@@ -26,7 +26,7 @@ When Honesty Local is up, the desk polls `http://127.0.0.1:8787`. The desk split
 | Half | Bind | What it is |
 |---|---|---|
 | Honesty Local | `127.0.0.1:8787` | Loopback only. Process watcher, model watch, Conductor hook. |
-| The desk | `0.0.0.0:8788` | The web station people see. Not 8080. Never 8080. |
+| The desk | `127.0.0.1:8788` | Loopback only. The web station people see. Not 8080. Never 8080. |
 
 `honesty-local/honesty.py` is one Python 3 file, standard library only. Count the commit you mean. Do not swap dates.
 
@@ -175,7 +175,7 @@ npm install
 npm run dev
 ```
 
-Dev server: `http://0.0.0.0:8788` — loopback bind of the desk. Not 8080. Never 8080. Honesty Local stays on `127.0.0.1:8787`.
+Dev server: `http://127.0.0.1:8788` — loopback bind of the desk. Not 8080. Never 8080. Honesty Local stays on `127.0.0.1:8787`.
 
 Other scripts:
 
@@ -288,7 +288,7 @@ Runtime files that should stay off git:
 
 1. **A browser cannot list processes.** That is why Honesty Local exists. If someone tells you the website alone can see Claude running on the PC, that is a lie.
 2. **A browser tab is not a process named Claude.** Claude in a tab is Chrome / Edge / Safari. Local will not label it Claude.
-3. **Local only sees this computer.** It binds to `127.0.0.1:8787` and no other interface. It does not scan the office, the phone, or someone else’s laptop. The desk is `0.0.0.0:8788`.
+3. **Local only sees this computer.** It binds to `127.0.0.1:8787` and no other interface. It does not scan the office, the phone, or someone else’s laptop. The desk is `127.0.0.1:8788` — also loopback only.
 4. **The ledger is a record you keep, not a warrant.** Start/stop rows mean “appeared in / left the process list,” not intent.
 5. **Folder pick is consent.** No silent whole-disk crawl from the desk.
 6. **GitHub rate limits and org policy apply.** Public clones use the org repo.
