@@ -1096,7 +1096,7 @@ def main():
     sys.stderr.write(
         f"Honesty Local is on this computer.\n"
         f"Local bind {HOST}:{PORT}\n"
-        f"Desk bind 0.0.0.0:8788\n"
+        f"Desk bind 127.0.0.1:8788\n"
         f"Conductor rail: {url}/conductor\n"
         f"Yours. No paywall.\n"
     )

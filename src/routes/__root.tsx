@@ -46,8 +46,10 @@ export const Route = createRootRoute({
         href: "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,400&display=swap",
       },
       { rel: "stylesheet", href: appCss },
+      // The manifest is served by middleware, not from public/, so it survives.
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/__grok/icon-180.png" },
+      // No apple-touch-icon: public/__grok/icon-180.png was deleted, and a link
+      // to a file that is not there is a 404 on every page load.
     ],
   }),
   notFoundComponent: NotFoundPage,

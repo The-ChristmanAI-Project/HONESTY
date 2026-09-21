@@ -12,7 +12,9 @@ Commit once. Push both. Never leave one behind.
 ## Ports. Do not "fix" these.
 
 - Honesty Local + Conductor hook: `127.0.0.1:8787`
-- This desk: `0.0.0.0:8788`
+- This desk: `127.0.0.1:8788`
+- **Loopback only. Never bind `0.0.0.0`.** That publishes the desk to every
+  interface on the network — anyone who can reach this machine can reach it.
 - **8080 is never the option.** Do not move the desk onto 8787. That is Honesty Local.
 
 ## Do not stub
