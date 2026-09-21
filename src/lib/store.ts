@@ -90,7 +90,10 @@ export type StationState = {
     platform?: string;
     running?: { name: string }[];
     models?: DatacenterModel[];
-    ledger?: { at: string; kind: string; name: string; summary: string }[];
+    // Matches the shape conductor.ts declares. `source` was missing from this
+    // copy, so reading item.source below did not compile — two declarations of
+    // one shape had drifted apart.
+    ledger?: { at: string; kind: string; name: string; summary: string; source?: string }[];
   }) => void;
   markLocalGone: () => void;
   addKnown: (login: string) => void;
