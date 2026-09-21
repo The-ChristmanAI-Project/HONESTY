@@ -36,6 +36,27 @@ export const Route = createRootRoute({
         content:
           "communications ledger for the home station — mail, calls, texts, meetings, GitHub — kept without spin. Given away. No paywall.",
       },
+      // Honesty's own share card. These are static tags this app writes about
+      // itself. They replace a platform plugin that rewrote the head of every
+      // document it served and injected a remote script along with them; the
+      // card is worth keeping, the injector was not. Nothing here is fetched,
+      // computed at request time, or served from a host this app does not own.
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: APP_NAME },
+      { property: "og:title", content: APP_NAME },
+      {
+        property: "og:description",
+        content:
+          "communications ledger for the home station — mail, calls, texts, meetings, GitHub — kept without spin. Given away. No paywall.",
+      },
+      { property: "og:image", content: "/og.jpg" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: APP_NAME },
+      {
+        name: "twitter:description",
+        content: "The record, without spin. Yours. No paywall.",
+      },
+      { name: "twitter:image", content: "/og.jpg" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
@@ -46,10 +67,9 @@ export const Route = createRootRoute({
         href: "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,400&display=swap",
       },
       { rel: "stylesheet", href: appCss },
-      // The manifest is served by middleware, not from public/, so it survives.
-      { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      // No apple-touch-icon: public/__grok/icon-180.png was deleted, and a link
-      // to a file that is not there is a 404 on every page load.
+      // No manifest and no apple-touch-icon. Both pointed at /__grok/, served
+      // by the platform middleware that has been removed. A link to something
+      // that is not there is a 404 on every page load.
     ],
   }),
   notFoundComponent: NotFoundPage,
