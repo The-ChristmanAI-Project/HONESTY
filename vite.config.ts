@@ -7,8 +7,6 @@ import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { nitro } from "nitro/vite";
 // @ts-expect-error JS plugin alongside the TS vite config
-import { grokPwaPlugin } from "./scripts/grok-pwa-plugin.mjs";
-// @ts-expect-error JS plugin alongside the TS vite config
 import { appEnvPlugin } from "./scripts/app-env-plugin.mjs";
 import { isMigrationFile } from "./scripts/migration-plan.mjs";
 
@@ -72,8 +70,6 @@ export default defineConfig(({ command, isPreview }) => ({
     pgliteBootstrapPlugin(),
     // Dev-only /__app-env: the client env the running dev server resolved.
     appEnvPlugin(),
-    // PWA head + ?install=1 tutorial page; runs before Start/Nitro.
-    grokPwaPlugin(),
     tailwindcss(),
     tanstackStart(),
     ...(command === "build" || isPreview
@@ -84,10 +80,10 @@ export default defineConfig(({ command, isPreview }) => ({
             // NITRO_PRESET=node-server so the same tree yields a server
             // that listens instead of a Vercel function bundle.
             preset: process.env.NITRO_PRESET ?? "vercel",
-            // Auto-registers server/middleware/* (the PWA install page +
-            // manifest + head-tag middleware). Nitro v3 defaults serverDir to
-            // false, so removing this silently unwires /?install=1 on deploys.
-            serverDir: "./server",
+            // No serverDir. It existed to auto-register server/middleware/*,
+            // which held nothing but the platform's PWA middleware — the half
+            // that rewrote the head of every document served. That is gone, and
+            // this app registers no server middleware of its own.
           }),
         ]
       : []),

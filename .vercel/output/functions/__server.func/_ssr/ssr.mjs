@@ -91,7 +91,7 @@ var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-aLooisMB.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-Bbghje7B.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -113,11 +113,11 @@ async function getStartManifest(matchedRoutes) {
 var manifest = {
 	"68232eaaed01028ef324fcfed5aee9291d9ff0f16bed9d7b9172f1b90559a398": {
 		functionName: "pullStation_createServerFn_handler",
-		importer: () => import("./github.fn-Bk9oKro_.mjs")
+		importer: () => import("./github.fn-BGsE_ISA.mjs")
 	},
 	"bc137a2bfc1be320ba421634b6768d801045a86ac96c6c44e9187849cbb7299c": {
 		functionName: "pullWire_createServerFn_handler",
-		importer: () => import("./wire.fn-BEHymTuG.mjs").then((n) => n.t)
+		importer: () => import("./wire.fn-mnxIZRsm.mjs").then((n) => n.t)
 	}
 };
 async function getServerFnById(id, access) {
@@ -1387,7 +1387,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-BiTPZ2ht.mjs").then((n) => n.t),
+		import("./router-EdPuKzps.mjs").then((n) => n.t),
 		import("./start-5Z2QO8AU.mjs"),
 		import("./empty-plugin-adapters-D9UWiqvJ.mjs")
 	]);
