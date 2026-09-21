@@ -1,9 +1,6 @@
 import { createHash } from "node:crypto";
 import { getRequest } from "@tanstack/react-start/server";
-import {
-  assertSameSiteRequest,
-  CrossSiteRequestError,
-} from "../auth/isolation.server.ts";
+import { assertSameSiteRequest, CrossSiteRequestError } from "../isolation.server.ts";
 import { assertAppDataServerOnly } from "./server-only.ts";
 import {
   CONNECTOR_TOKEN_HEADER,
