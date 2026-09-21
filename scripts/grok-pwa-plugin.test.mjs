@@ -25,29 +25,36 @@ test("injects before </head>", () => {
   const out = injectGrokPwaHead("<html><head><title>x</title></head><body></body></html>");
   assert.match(out, /rel="manifest"/);
   assert.match(out, /apple-touch-icon/);
-  assert.match(out, /grok-app-builder\/extensions\.js/);
+  assert.doesNotMatch(out, /grok-app-builder\/extensions\.js/);
   assert.ok(out.indexOf("manifest") < out.indexOf("</head>"));
 });
 
-test("injects the extensions script without a project id", () => {
+test("injects no remote script and no project-id meta without a project id", () => {
   const out = injectGrokPwaHead("<html><head></head></html>", {
     appName: "Demo",
     projectId: "",
   });
-  assert.match(out, /src="https:\/\/grok\.com\/grok-app-builder\/extensions\.js" defer/);
+  assert.doesNotMatch(out, /extensions\.js/);
+  assert.doesNotMatch(out, /grok\.com/);
+  assert.doesNotMatch(out, /<script/);
   assert.doesNotMatch(out, /grok-project-id/);
   assert.doesNotMatch(out, /data-project-id/);
   assert.doesNotMatch(out, /property="grok:app_id"/);
 });
 
-test("injects project id on the script and meta when provided", () => {
+test("a project id adds the app_id meta and still no remote script", () => {
+  // grok:app_id is share-card metadata and stays. What does not come back is
+  // executable code served from a host this app does not control.
   const out = injectGrokPwaHead("<html><head></head></html>", {
     appName: "Demo",
     projectId: "proj-123",
   });
-  assert.match(out, /name="grok-project-id" content="proj-123"/);
-  assert.match(out, /data-project-id="proj-123"/);
   assert.match(out, /property="grok:app_id" content="proj-123"/);
+  assert.doesNotMatch(out, /extensions\.js/);
+  assert.doesNotMatch(out, /grok\.com/);
+  assert.doesNotMatch(out, /<script/);
+  assert.doesNotMatch(out, /name="grok-project-id"/);
+  assert.doesNotMatch(out, /data-project-id/);
 });
 
 test("does not duplicate grok:app_id", () => {
@@ -380,12 +387,13 @@ test("streaming injector matches </HEAD> case-insensitively", () => {
   assert.match(out, /<body>hello<\/body>/);
 });
 
-test("does not duplicate the extensions script", () => {
+test("never emits a remote script, on one pass or two", () => {
   const ctx = { appName: "Demo", projectId: "proj-123" };
   const once = injectGrokPwaHead("<html><head></head></html>", ctx);
   const twice = injectGrokPwaHead(once, ctx);
   assert.equal(once, twice);
-  assert.equal(twice.split("extensions.js").length - 1, 1);
+  assert.equal(twice.split("extensions.js").length - 1, 0);
+  assert.doesNotMatch(twice, /<script/);
 });
 
 test("is idempotent", () => {
