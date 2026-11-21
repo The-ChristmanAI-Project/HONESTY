@@ -279,60 +279,6 @@ def pick_ollama_vision():
     return None
 
 
-def watch_with_xai(frames, transcript, key):
-    parts = [{
-        "type": "text",
-        "text": (
-            "You are watching a screen recording on Everett's home station. "
-            "The audio transcript with times is below. Each image is a frame at the stamped second. "
-            "Describe only what you see. Compare what was said at that time to what is on screen. "
-            "Call mismatches, silence over a changing screen, speech over a frozen screen, errors, tools, people. "
-            "Do not invent. If a frame is unreadable, say unreadable.\n\n"
-            f"TRANSCRIPT:\n{transcript or '(no speech heard)'}\n\n"
-            "Reply JSON only: {\"watch\":[{\"at\":0,\"seen\":\"...\"}],"
-            "\"breakdown\":\"full 360 comparison of audio vs picture\"}"
-        ),
-    }]
-    for frame in frames:
-        raw = Path(frame["path"]).read_bytes()
-        import base64
-        b64 = base64.b64encode(raw).decode("ascii")
-        parts.append({"type": "text", "text": f"Frame at {frame['at']} seconds."})
-        parts.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}})
-    payload = json.dumps({
-        "model": "grok-4.5",
-        "messages": [{"role": "user", "content": parts}],
-        "temperature": 0.1,
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        XAI_CHAT, data=payload, method="POST",
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}", "User-Agent": "Honesty-Local"},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=90) as res:
-            body = json.loads(res.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        # Try a vision-tagged model if 4-fast rejects images.
-        payload = json.dumps({
-            "model": "grok-2-vision-1212",
-            "messages": [{"role": "user", "content": parts}],
-            "temperature": 0.1,
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            XAI_CHAT, data=payload, method="POST",
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}", "User-Agent": "Honesty-Local"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=90) as res:
-                body = json.loads(res.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc2:
-            raise RuntimeError(f"xAI would not watch ({exc2.code}).") from exc2
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise RuntimeError("xAI did not answer.") from exc
-    text = (((body.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
-    return parse_watch_json(text, frames)
-
-
 def watch_with_ollama(frames, transcript, model):
     import base64
     images = [base64.b64encode(Path(f["path"]).read_bytes()).decode("ascii") for f in frames]
@@ -401,7 +347,7 @@ def evidence_bag(filename):
     return bag
 
 
-def process_recording(raw, filename, xai_key=""):
+def process_recording(raw, filename):
     which_ffmpeg()
     suffix = Path(filename or "tape.mp4").suffix or ".mp4"
     work = evidence_bag(filename)
