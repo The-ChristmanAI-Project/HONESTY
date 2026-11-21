@@ -4,6 +4,8 @@ node_modules/
 .env
 .env.*
 .DS_Store
+.vercel/
+.local/
 honesty-local/honesty-ledger.json
 honesty-local/conductor-hook.json
 honesty-local/conductor-outbox.json

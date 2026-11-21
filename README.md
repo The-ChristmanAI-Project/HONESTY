@@ -280,7 +280,7 @@ HONESTY/
 Runtime files that should stay off git:
 
 - `honesty-local/honesty-ledger.json`
-- local env and preview logs under `.grok/`
+- local env and preview logs under `.local/`
 
 ---
 
