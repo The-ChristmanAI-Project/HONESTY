@@ -56,7 +56,7 @@ export function stamp(seconds: number): string {
   return `${m}:${r.toString().padStart(2, "0")}`;
 }
 
-export async function dropRecording(file: File, xai = ""): Promise<BenchResult> {
+export async function dropRecording(file: File): Promise<BenchResult> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 240000);
   try {
@@ -64,7 +64,6 @@ export async function dropRecording(file: File, xai = ""): Promise<BenchResult> 
       method: "POST",
       headers: {
         "X-Honesty-Filename": file.name,
-        ...(xai.trim() ? { "X-Honesty-Xai": xai.trim() } : {}),
       },
       body: file,
       signal: ctrl.signal,

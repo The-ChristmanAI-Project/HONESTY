@@ -890,7 +890,7 @@ class Handler(BaseHTTPRequestHandler):
     def _cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Honesty-Filename, X-Honesty-Xai")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Honesty-Filename")
         self.send_header("Cache-Control", "no-store")
     def _send(self, code, body, content_type):
         self.send_response(code); self._cors(); self.send_header("Content-Type", content_type)
@@ -924,9 +924,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "That recording is too large for this desk."}, 400); return
             raw = self.rfile.read(length)
             name = self.headers.get("X-Honesty-Filename") or "recording.mp4"
-            xai = (self.headers.get("X-Honesty-Xai") or "").strip()
             try:
-                result = process_recording(raw, name, xai_key=xai)
+                result = process_recording(raw, name)
             except RuntimeError as exc:
                 self._json({"ok": False, "error": str(exc)}, 400); return
             except Exception as exc:
