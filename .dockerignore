@@ -19,4 +19,4 @@ honesty-local/conductor-outbox.json
 honesty-local/squadron.local.json
 honesty-local/*.json.tmp
 honesty-logo-640.png
-.grok/preview.log
+.local/
