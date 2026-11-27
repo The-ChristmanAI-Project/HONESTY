@@ -5,7 +5,9 @@ node_modules/
 .env.*
 .DS_Store
 .vercel/
-.local/
+.local/*
+# The app-env template is the one file here that ships: it sets the desk's build flags.
+!.local/app-env.json
 honesty-local/honesty-ledger.json
 honesty-local/conductor-hook.json
 honesty-local/conductor-outbox.json
