@@ -83,7 +83,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
       <video
         ref={video}
         className="absolute inset-0 size-full object-contain bg-bg"
-        src="/family/honesty-above-all.mp4"
+        src="/family/HONESTYNOW.mp4"
         poster="/family/family.jpg"
         playsInline
         muted
