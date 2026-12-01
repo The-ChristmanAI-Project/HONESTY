@@ -374,7 +374,8 @@ def wire_row(conn, ips, pid_names):
     if not provider and via in APP_COMPANY and hostport not in ("127.0.0.1", "::1", "localhost"):
         provider = APP_COMPANY[via]
     if not provider: return None
-    if provider in SHARED_FRONT and via not in CATALOG_NAMES:
+    gemini_web_hosts = {"gemini.google.com", "generativelanguage.googleapis.com", "aistudio.google.com", "notebooklm.google.com", "bard.google.com"}
+    if provider in SHARED_FRONT and via not in CATALOG_NAMES and host not in gemini_web_hosts:
         return None  # a browser or an unnamed program reaching a shared front end proves nothing
     if not via:
         via = BROWSER_VIA.get(pname.split(" ")[0]) or BROWSER_VIA.get(pname)
