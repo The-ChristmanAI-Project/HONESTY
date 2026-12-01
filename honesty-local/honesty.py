@@ -6,7 +6,7 @@ The desk is 8788. Conductor hooks live here: /api/conductor, /api/conductor/seat
 /api/conductor/ingest, conductor-outbox.json. Never replace this file with a placeholder.
 """
 from __future__ import annotations
-import hashlib, hmac, json, os, platform, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request, webbrowser
+import functools, hashlib, hmac, ipaddress, json, os, platform, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request, webbrowser
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("HONESTY_DATA_DIR", str(HERE))).resolve()
 DATA.mkdir(parents=True, exist_ok=True)
 LEDGER, HOOK, OUTBOX = DATA / "honesty-ledger.json", DATA / "conductor-hook.json", DATA / "conductor-outbox.json"
+
 # Google ships several separate agents. Each is named on its own so the ledger says which one
 # is running, never a blanket "Gemini". Order matters: the first match wins.
 CATALOG = [
@@ -82,9 +83,12 @@ REASONING_MARK = ("o1", "o3", "o4", "r1", "reason", "think", "nemotron", "opus",
 FLAGSHIP_MARK = ("gpt-4o", "gpt-4.1", "gpt-5", "claude-3", "claude-sonnet", "claude-opus",
                  "claude-haiku", "llama-3.1-405", "llama-3.3-70", "llama-4", "gemini-2", "gemini-3", "gemini-4",
                  "mistral-large", "qwen2.5", "deepseek", "nemotron", "grok")
+SHORT_MARKS = {"o1", "o3", "o4", "r1"}
 NIM_PORTS = (8000, 8001, 9000, 1234)
 CLOUD_EVERY = 60
 CURRENT_HOURS = 2.0
+MAX_INGEST_BYTES = 16 * 1024
+MAX_PROBE_BYTES = 32 * 1024
 SKIP_MODEL_KEYS = {
     "cachedgrowthbookfeatures", "cachedgrowthbook", "cachedexperimentfeatures",
     "cachedexperimentdata", "tengu_auto_mode_config",
@@ -94,7 +98,12 @@ SKIP_MODEL_KEYS = {
     "orgmodeldefaultcache", "metricsstatuscache", "groveconfigcache",
     "autocompactwindowscache", "projects",
 }
-lock = threading.Lock()
+
+lock = threading.RLock()
+_scan_lock = threading.Lock()
+_io_lock = threading.Lock()
+_dns_lock = threading.Lock()
+
 state = {"armed": True, "started_at": datetime.now(timezone.utc).isoformat(), "platform": platform.system(),
          "machine": platform.node(), "running": [], "seen": [], "ledger": [], "last_scan": None,
          "models": [], "last_model_scan": None, "cloud_scan_at": 0.0, "model_note": None,
@@ -102,22 +111,28 @@ state = {"armed": True, "started_at": datetime.now(timezone.utc).isoformat(), "p
          "conductor_url": None, "conductor_last_push": None, "conductor_last_error": None}
 _dns_cache = {"at": 0.0, "ips": {}}
 
+
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
+
 def hours_ago(iso):
-    if not iso: return 0.0
+    if not iso:
+        return 0.0
     try:
         then = datetime.fromisoformat(iso.replace("Z", "+00:00"))
         return max(0.0, (datetime.now(timezone.utc) - then).total_seconds() / 3600)
     except ValueError:
         return 0.0
 
+
 def parse_stamp(val):
-    if val is None: return None
+    if val is None:
+        return None
     if isinstance(val, (int, float)):
         ts = float(val)
-        if ts > 1e12: ts /= 1000.0
+        if ts > 1e12:
+            ts /= 1000.0
         return ts if ts > 1e9 else None
     if isinstance(val, str) and val.strip():
         try:
@@ -126,41 +141,111 @@ def parse_stamp(val):
             return None
     return None
 
+
 def stamp_iso(val):
     ts = parse_stamp(val)
-    if ts is None: return None
+    if ts is None:
+        return None
     return datetime.fromtimestamp(ts, timezone.utc).isoformat()
+
 
 def is_current(val, hours=CURRENT_HOURS):
     ts = parse_stamp(val)
-    if ts is None: return False
+    if ts is None:
+        return False
     return (time.time() - ts) / 3600.0 <= hours
+
+
+def _atomic_write_json(target: Path, payload: dict):
+    with _io_lock:
+        unique = f".{os.getpid()}.{threading.get_ident()}.tmp"
+        tmp = target.with_name(target.name + unique)
+        try:
+            tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp.replace(target)
+        finally:
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+
+
+def validate_conductor_url(raw_url: str) -> tuple[bool, str]:
+    clean = (raw_url or "").strip()
+    if not clean:
+        return True, ""
+    if len(clean) > 2048:
+        return False, "Hook URL is too long."
+    parsed = urlparse(clean)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False, "Hook has to start with http."
+    host = parsed.hostname.lower()
+    if host in ("169.254.169.254", "metadata.google.internal"):
+        return False, "Metadata endpoints are blocked."
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+            return False, "Link-local or unspecified hook addresses are blocked."
+    except ValueError:
+        pass
+    return True, clean
+
 
 def load_ledger():
     if LEDGER.exists():
-        try: data = json.loads(LEDGER.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError): data = {}
+        try:
+            data = json.loads(LEDGER.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            data = {}
         with lock:
-            if isinstance(data.get("ledger"), list): state["ledger"] = data["ledger"][-400:]
-            if isinstance(data.get("seen"), list): state["seen"] = data["seen"]
+            if isinstance(data.get("ledger"), list):
+                state["ledger"] = data["ledger"][-400:]
+            if isinstance(data.get("seen"), list):
+                state["seen"] = data["seen"]
     if HOOK.exists():
-        try: hook = json.loads(HOOK.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError): hook = {}
-        url = hook.get("url")
-        if isinstance(url, str) and url.startswith("http"):
-            with lock: state["conductor_url"] = url.strip()
+        try:
+            hook = json.loads(HOOK.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            hook = {}
+        ok, clean = validate_conductor_url(hook.get("url") or "")
+        if ok and clean:
+            with lock:
+                state["conductor_url"] = clean
+
 
 def save_ledger():
     with lock:
-        payload = {"armed": state["armed"], "machine": state["machine"], "platform": state["platform"],
-                   "last_scan": state["last_scan"], "seen": state["seen"], "ledger": state["ledger"][-400:],
-                   "models": state["models"]}
-    tmp = LEDGER.with_suffix(".json.tmp"); tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8"); tmp.replace(LEDGER)
+        payload = {
+            "armed": state["armed"], "machine": state["machine"], "platform": state["platform"],
+            "last_scan": state["last_scan"], "seen": list(state["seen"]),
+            "ledger": list(state["ledger"][-400:]), "models": list(state["models"]),
+        }
+    _atomic_write_json(LEDGER, payload)
+
 
 def save_hook(url):
-    tmp = HOOK.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps({"url": url, "seated_at": now_iso() if url else None}, indent=2), encoding="utf-8")
-    tmp.replace(HOOK)
+    _atomic_write_json(HOOK, {"url": url, "seated_at": now_iso() if url else None})
+
+
+@functools.lru_cache(maxsize=2048)
+def split_exe(args):
+    """The executable path at the front of a command line, even when the path has spaces."""
+    args = (args or "").strip()
+    if not args.startswith("/"):
+        head, _, rest = args.partition(" ")
+        return head, rest
+    tokens = args.split(" ")
+    best = 1
+    for i in range(1, min(len(tokens) + 1, 16)):
+        candidate = " ".join(tokens[:i])
+        if os.path.isfile(candidate):
+            best = i
+            break
+        if os.path.exists(candidate):
+            best = i
+    return " ".join(tokens[:best]), " ".join(tokens[best:])
+
 
 def list_processes():
     system = platform.system()
@@ -180,7 +265,8 @@ def list_processes():
         rows = []
         for line in raw.splitlines():
             m = re.match(r"^\s*(\d+)\s+(.*)$", line.strip())
-            if not m: continue
+            if not m:
+                continue
             exe, rest = split_exe(m.group(2))
             rows.append({"pid": m.group(1), "name": os.path.basename(exe), "exe": exe, "cmd": m.group(2)[:240],
                          "rest": rest[:400]})
@@ -188,24 +274,15 @@ def list_processes():
     except (OSError, subprocess.CalledProcessError):
         return []
 
-def split_exe(args):
-    """The executable path at the front of a command line, even when the path has spaces."""
-    args = (args or "").strip()
-    if not args.startswith("/"):
-        head, _, rest = args.partition(" ")
-        return head, rest
-    tokens = args.split(" ")
-    best = 1
-    for i in range(1, len(tokens) + 1):
-        if os.path.exists(" ".join(tokens[:i])): best = i
-    return " ".join(tokens[:best]), " ".join(tokens[best:])
 
 def _home_free(path):
     """A path with the home folder taken off, so a user named Claude is not a program named Claude."""
     path = path or ""
     home = str(Path.home())
-    if home and path.startswith(home): path = path[len(home):]
+    if home and path.startswith(home):
+        path = path[len(home):]
     return re.sub(r"^/(Users|home)/[^/]+", "", path)
+
 
 def identity(proc):
     """What a process is: its executable, and for an interpreter the script it runs.
@@ -219,48 +296,75 @@ def identity(proc):
         i = 0
         while i < len(rest):
             tok = rest[i]
-            if tok in ("-c", "-e", "--eval", "-p"): rest = []; break
-            if tok == "-m" and i + 1 < len(rest): parts.append(rest[i + 1]); rest = rest[i + 2:]; break
-            if tok.startswith("-"): i += 1; continue
-            parts.append(_home_free(tok)); rest = rest[i + 1:]; break
+            if tok in ("-c", "-e", "--eval", "-p"):
+                rest = []
+                break
+            if tok == "-m" and i + 1 < len(rest):
+                parts.append(rest[i + 1])
+                rest = rest[i + 2:]
+                break
+            if tok.startswith("-"):
+                i += 1
+                continue
+            parts.append(_home_free(tok))
+            rest = rest[i + 1:]
+            break
         else:
             rest = []
     return " ".join(parts).lower(), [t.lower() for t in rest]
 
+
 def _word(alias, hay):
     return re.search(r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])", hay) is not None
+
+
+def _has_mark(hay, mark):
+    if mark in SHORT_MARKS:
+        return _word(mark, hay)
+    return mark in hay
+
 
 def match_ai(proc):
     hay, rest = identity(proc)
     if re.search(r"(?<![a-z0-9])firebase(?![a-z0-9])", hay) and "mcp" in rest:
         return "Firebase MCP"
-    if any(_word(b, hay) for b in BROWSERS): return None
+    if any(_word(b, hay) for b in BROWSERS):
+        return None
     for name, aliases in CATALOG:
         for alias in [name.lower(), *aliases]:
             if alias and _word(alias, hay):
                 return name
     return None
 
+
 def model_role(mid):
     hay = (mid or "").lower()
-    return "reasoning" if any(mark in hay for mark in REASONING_MARK) else "chat"
+    return "reasoning" if any(_has_mark(hay, mark) for mark in REASONING_MARK) else "chat"
+
 
 def keep_reachable(mid):
     hay = (mid or "").lower()
-    return any(mark in hay for mark in REASONING_MARK + FLAGSHIP_MARK)
+    return any(_has_mark(hay, mark) for mark in REASONING_MARK + FLAGSHIP_MARK)
+
 
 def host_provider(host):
     hay = (host or "").lower().split("%")[0]
     if hay.startswith("[") and hay.endswith("]"):
         hay = hay[1:-1]
-    if hay in DC_HOSTS: return DC_HOSTS[hay]
+    if hay in DC_HOSTS:
+        return DC_HOSTS[hay]
     for prefix, provider in DC_PREFIX:
-        if hay.startswith(prefix): return provider
-    if "bedrock-runtime" in hay or hay.startswith("bedrock."): return "AWS"
-    if hay.endswith("-aiplatform.googleapis.com"): return "Google"  # Vertex AI regional endpoints
+        if hay.startswith(prefix):
+            return provider
+    if "bedrock-runtime" in hay or hay.startswith("bedrock."):
+        return "AWS"
+    if hay.endswith("-aiplatform.googleapis.com"):
+        return "Google"  # Vertex AI regional endpoints
     for name, provider in DC_HOSTS.items():
-        if hay == name or hay.endswith("." + name): return provider
+        if hay == name or hay.endswith("." + name):
+            return provider
     return None
+
 
 def http_json(url, headers=None, timeout=3):
     hdrs = {"User-Agent": "Honesty-Local", **(headers or {})}
@@ -273,19 +377,23 @@ def http_json(url, headers=None, timeout=3):
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError):
         return None
 
+
 def model_row(mid, name, provider, where, status, source, host=None, via=None, at=None):
     clean = str(mid or name or "").strip()
-    if not clean: return None
+    if not clean:
+        return None
     label = str(name or clean).strip()
     return {"id": clean[:160], "name": label[:160], "provider": provider, "where": where,
             "role": model_role(clean + " " + label), "status": status, "source": source,
             "host": host, "via": via, "at": at or now_iso()}
 
+
 def env_keys():
     def first(*names):
         for name in names:
             val = os.environ.get(name)
-            if isinstance(val, str) and val.strip(): return val.strip()
+            if isinstance(val, str) and val.strip():
+                return val.strip()
         return ""
     return {
         "nvidia": first("NVIDIA_API_KEY", "NGC_API_KEY", "NVAPI_KEY"),
@@ -298,29 +406,36 @@ def env_keys():
         "awsRegion": first("AWS_REGION", "AWS_DEFAULT_REGION") or "us-east-1",
     }
 
+
 def resolve_dc_ips():
-    now = time.time()
-    if now - _dns_cache["at"] < 60 and _dns_cache["ips"]:
-        return _dns_cache["ips"]
-    ips = {}
-    hosts = list(DC_HOSTS) + ["bedrock-runtime.us-east-1.amazonaws.com", "bedrock-runtime.us-west-2.amazonaws.com"]
-    for host in hosts:
-        try:
-            for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM):
-                addr = item[4][0]
-                if addr: ips[addr] = host
-        except socket.gaierror:
-            continue
-    _dns_cache["at"] = now
-    _dns_cache["ips"] = ips
-    return ips
+    with _dns_lock:
+        now = time.time()
+        if now - _dns_cache["at"] < 60 and _dns_cache["ips"]:
+            return dict(_dns_cache["ips"])
+        ips = {}
+        hosts = list(DC_HOSTS) + ["bedrock-runtime.us-east-1.amazonaws.com", "bedrock-runtime.us-west-2.amazonaws.com"]
+        for host in hosts:
+            try:
+                for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM):
+                    addr = item[4][0].split("%")[0]
+                    if addr:
+                        ips[addr] = host
+            except socket.gaierror:
+                continue
+        _dns_cache["at"] = now
+        _dns_cache["ips"] = ips
+        return dict(ips)
+
 
 def connection_from_lsof(line):
     parts = line.split()
-    if len(parts) < 9: return None
+    if len(parts) < 9:
+        return None
     name = next((part for part in reversed(parts) if "->" in part), "")
-    if not name: return None
+    if not name:
+        return None
     return {"pid": parts[1], "name": parts[0], "remote": name.split("->", 1)[1]}
+
 
 def list_connections():
     system = platform.system()
@@ -330,9 +445,11 @@ def list_connections():
             raw = subprocess.check_output(["netstat", "-ano"], text=True, stderr=subprocess.DEVNULL,
                                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             for line in raw.splitlines():
-                if "ESTABLISHED" not in line.upper(): continue
+                if "ESTABLISHED" not in line.upper():
+                    continue
                 parts = line.split()
-                if len(parts) < 5: continue
+                if len(parts) < 5:
+                    continue
                 remote, pid = parts[2], parts[-1]
                 rows.append({"pid": pid, "remote": remote})
             return rows
@@ -347,21 +464,25 @@ def list_connections():
                 continue
             for line in raw.splitlines()[1:]:
                 row = connection_from_lsof(line)
-                if row: rows.append(row)
+                if row:
+                    rows.append(row)
         return rows
     except (OSError, subprocess.CalledProcessError):
         return []
+
 
 def remote_host(remote):
     remote = (remote or "").strip()
     if remote.startswith("["):
         end = remote.find("]")
-        if end > 0: return remote[1:end]
+        if end > 0:
+            return remote[1:end].split("%")[0]
     if remote.count(":") == 1:
-        return remote.rsplit(":", 1)[0]
+        return remote.rsplit(":", 1)[0].split("%")[0]
     if "]." in remote:
-        return remote.split("]", 1)[0].strip("[")
-    return remote.rsplit(":", 1)[0].strip("[]")
+        return remote.split("]", 1)[0].strip("[").split("%")[0]
+    return remote.rsplit(":", 1)[0].strip("[]").split("%")[0]
+
 
 def wire_row(conn, ips, pid_names):
     """One connection, read honestly: which company's computers, through which program."""
@@ -373,7 +494,8 @@ def wire_row(conn, ips, pid_names):
     provider = host_provider(host)
     if not provider and via in APP_COMPANY and hostport not in ("127.0.0.1", "::1", "localhost"):
         provider = APP_COMPANY[via]
-    if not provider: return None
+    if not provider:
+        return None
     gemini_web_hosts = {"gemini.google.com", "generativelanguage.googleapis.com", "aistudio.google.com", "notebooklm.google.com", "bard.google.com"}
     if provider in SHARED_FRONT and via not in CATALOG_NAMES and host not in gemini_web_hosts:
         return None  # a browser or an unnamed program reaching a shared front end proves nothing
@@ -382,22 +504,27 @@ def wire_row(conn, ips, pid_names):
     return model_row(f"{provider.lower()}-live", f"{provider} live session", provider,
                      "datacenter", "in_use", "wire", host=host, via=via, at=now_iso())
 
+
 def probe_wire(pid_names):
     ips = resolve_dc_ips()
     found, seen = [], set()
     for conn in list_connections():
         row = wire_row(conn, ips, pid_names)
-        if not row: continue
+        if not row:
+            continue
         key = (row["provider"], row["host"], row.get("via"))
-        if key in seen: continue
+        if key in seen:
+            continue
         seen.add(key)
         found.append(row)
     return found
 
+
 def probe_ollama():
     hosts = ["http://127.0.0.1:11434"]
     extra = os.environ.get("OLLAMA_HOST")
-    if extra and extra.startswith("http"): hosts.append(extra.rstrip("/"))
+    if extra and extra.startswith("http"):
+        hosts.append(extra.rstrip("/"))
     found = []
     for base in hosts:
         local = "127.0.0.1" in base or "localhost" in base
@@ -406,45 +533,57 @@ def probe_ollama():
         loaded = ps.get("models") if isinstance(ps, dict) else None
         if isinstance(loaded, list):
             for item in loaded:
-                if not isinstance(item, dict): continue
+                if not isinstance(item, dict):
+                    continue
                 mid = str(item.get("model") or item.get("name") or "")
                 where = "datacenter" if ":cloud" in mid.lower() or not local else "local"
                 row = model_row(mid, mid, "Ollama", where, "in_use", "ollama-ps", host=host, via="Ollama", at=now_iso())
-                if row: found.append(row)
+                if row:
+                    found.append(row)
         tags = http_json(base + "/api/tags")
         catalog = tags.get("models") if isinstance(tags, dict) else None
-        if not isinstance(catalog, list): continue
+        if not isinstance(catalog, list):
+            continue
         for item in catalog:
-            if not isinstance(item, dict): continue
+            if not isinstance(item, dict):
+                continue
             mid = str(item.get("model") or item.get("name") or "")
             cloud = ":cloud" in mid.lower()
-            if local and not cloud: continue
+            if local and not cloud:
+                continue
             where = "datacenter" if cloud or not local else "local"
             row = model_row(mid, mid, "Ollama", where, "reachable", "ollama-tags", host=host, via="Ollama")
-            if row: found.append(row)
+            if row:
+                found.append(row)
     return found
 
+
 def probe_openai_compat_local():
+    """Local OpenAI-compatible model catalogs report reachable models rather than assuming active inference."""
     found = []
     for port in NIM_PORTS:
         data = http_json(f"http://127.0.0.1:{port}/v1/models")
         rows = data.get("data") if isinstance(data, dict) else None
-        if not isinstance(rows, list): continue
+        if not isinstance(rows, list):
+            continue
         provider = "LM Studio" if port == 1234 else "NVIDIA NIM"
-        where = "local"
         for item in rows:
-            if not isinstance(item, dict): continue
+            if not isinstance(item, dict):
+                continue
             mid = str(item.get("id") or item.get("name") or "")
-            row = model_row(mid, mid, provider, where, "in_use", "nim-local",
+            row = model_row(mid, mid, provider, "local", "reachable", "nim-local",
                             host=f"127.0.0.1:{port}", via=provider, at=now_iso())
-            if row: found.append(row)
+            if row:
+                found.append(row)
     return found
+
 
 def read_json_file(path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return None
+
 
 def walk_models(obj, acc, stamps=None, skip_keys=None):
     skip_keys = skip_keys or SKIP_MODEL_KEYS
@@ -473,7 +612,9 @@ def walk_models(obj, acc, stamps=None, skip_keys=None):
                         acc.append(mid.strip())
             walk_models(val, acc, stamps, skip_keys)
     elif isinstance(obj, list):
-        for item in obj: walk_models(item, acc, stamps, skip_keys)
+        for item in obj:
+            walk_models(item, acc, stamps, skip_keys)
+
 
 def read_selected_models(running=None):
     running = {str(n).lower() for n in (running or [])}
@@ -492,7 +633,8 @@ def read_selected_models(running=None):
     best = {}  # via -> (ts, mid, provider, at)
     for path in paths:
         data = read_json_file(path)
-        if data is None: continue
+        if data is None:
+            continue
         names, stamps = [], {}
         walk_models(data, names, stamps)
         low = str(path).lower()
@@ -501,7 +643,8 @@ def read_selected_models(running=None):
         if via.lower() not in running and via != "config":
             continue
         for mid in names:
-            if len(mid) > 120: continue
+            if len(mid) > 120:
+                continue
             at = stamps.get(mid.lower())
             ts = parse_stamp(at) or 0
             provider = "Anthropic" if "claude" in mid.lower() else (
@@ -516,9 +659,11 @@ def read_selected_models(running=None):
     for via, (ts, mid, provider, at) in best.items():
         row = model_row(mid, mid, provider, "datacenter" if provider != "Ollama" else "local",
                         "configured", "config", via=via, at=at)
-        if row: found.append(row)
+        if row:
+            found.append(row)
     found.extend(read_recent_sessions())
     return found
+
 
 def read_recent_sessions():
     root = Path.home() / ".claude" / "projects"
@@ -534,7 +679,8 @@ def read_recent_sessions():
     for fp in files[:12]:
         try:
             mtime = fp.stat().st_mtime
-            if mtime < cutoff: continue
+            if mtime < cutoff:
+                continue
             lines = fp.read_text(encoding="utf-8", errors="ignore").splitlines()[-80:]
         except OSError:
             continue
@@ -545,20 +691,26 @@ def read_recent_sessions():
                 continue
             msg = obj.get("message") if isinstance(obj.get("message"), dict) else {}
             mid = msg.get("model") or obj.get("model")
-            if not isinstance(mid, str): continue
+            if not isinstance(mid, str):
+                continue
             mid = mid.strip()
-            if not mid or mid.startswith("<") or len(mid) > 120: continue
+            if not mid or mid.startswith("<") or len(mid) > 120:
+                continue
             ts = obj.get("timestamp") or mtime
-            if not is_current(ts): continue
+            if not is_current(ts):
+                continue
             key = mid.lower()
-            if key in seen: break
+            if key in seen:
+                break
             seen.add(key)
             provider = "Anthropic" if "claude" in key else "config"
             row = model_row(mid, mid, provider, "datacenter", "in_use", "session",
                             via="Claude", at=stamp_iso(ts) or now_iso())
-            if row: found.append(row)
+            if row:
+                found.append(row)
             break
     return found
+
 
 def aws_headers(method, url, region, service, access, secret, payload=b""):
     parsed = urlparse(url)
@@ -572,7 +724,8 @@ def aws_headers(method, url, region, service, access, secret, payload=b""):
     canonical_request = f"{method}\n{parsed.path or '/'}\n{parsed.query}\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
     scope = f"{datestamp}/{region}/{service}/aws4_request"
     string_to_sign = f"AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{hashlib.sha256(canonical_request.encode()).hexdigest()}"
-    def sign(key, msg): return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
+    def sign(key, msg):
+        return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
     k_date = sign(("AWS4" + secret).encode("utf-8"), datestamp)
     k_region = hmac.new(k_date, region.encode(), hashlib.sha256).digest()
     k_service = hmac.new(k_region, service.encode(), hashlib.sha256).digest()
@@ -581,6 +734,7 @@ def aws_headers(method, url, region, service, access, secret, payload=b""):
     auth = f"AWS4-HMAC-SHA256 Credential={access}/{scope}, SignedHeaders={signed_headers}, Signature={signature}"
     return {"Authorization": auth, "X-Amz-Date": amz_date, "Host": host}
 
+
 def probe_cloud(keys):
     found, notes = [], []
     bag = threading.Lock()
@@ -588,26 +742,32 @@ def probe_cloud(keys):
     def take(rows, note):
         with bag:
             found.extend(rows)
-            if note: notes.append(note)
+            if note:
+                notes.append(note)
 
     def from_list(items, provider, source, host, id_key="id", name_key=None, filter_ids=True):
         out, kept = [], 0
         if not isinstance(items, list):
             return out, 0
         for item in items:
-            if not isinstance(item, dict): continue
+            if not isinstance(item, dict):
+                continue
             mid = str(item.get(id_key) or item.get("name") or item.get("model") or "")
-            if filter_ids and not keep_reachable(mid): continue
+            if filter_ids and not keep_reachable(mid):
+                continue
             label = str(item.get(name_key) or mid) if name_key else mid
             row = model_row(mid, label, provider, "datacenter", "reachable", source, host=host)
             if row:
-                out.append(row); kept += 1
-            if kept >= 8: break
+                out.append(row)
+                kept += 1
+            if kept >= 8:
+                break
         return out, len(items)
 
     def nvidia():
         token = keys.get("nvidia") or ""
-        if not token: return
+        if not token:
+            return
         data = http_json("https://integrate.api.nvidia.com/v1/models",
                          {"Authorization": f"Bearer {token}"}, timeout=4)
         rows, total = from_list(data.get("data") if isinstance(data, dict) else None,
@@ -616,7 +776,8 @@ def probe_cloud(keys):
 
     def openai():
         token = keys.get("openai") or ""
-        if not token: return
+        if not token:
+            return
         data = http_json("https://api.openai.com/v1/models",
                          {"Authorization": f"Bearer {token}"}, timeout=4)
         rows, total = from_list(data.get("data") if isinstance(data, dict) else None,
@@ -625,7 +786,8 @@ def probe_cloud(keys):
 
     def anthropic():
         token = keys.get("anthropic") or ""
-        if not token: return
+        if not token:
+            return
         data = http_json("https://api.anthropic.com/v1/models",
                          {"x-api-key": token, "anthropic-version": "2023-06-01"}, timeout=4)
         rows, total = from_list(data.get("data") if isinstance(data, dict) else None,
@@ -635,7 +797,8 @@ def probe_cloud(keys):
 
     def xai():
         token = keys.get("xai") or ""
-        if not token: return
+        if not token:
+            return
         data = http_json("https://api.x.ai/v1/models",
                          {"Authorization": f"Bearer {token}"}, timeout=4)
         rows, total = from_list(data.get("data") if isinstance(data, dict) else None,
@@ -644,7 +807,8 @@ def probe_cloud(keys):
 
     def ollama_cloud():
         token = keys.get("ollama") or ""
-        if not token: return
+        if not token:
+            return
         data = http_json("https://ollama.com/api/tags",
                          {"Authorization": f"Bearer {token}"}, timeout=4)
         rows, total = from_list(data.get("models") if isinstance(data, dict) else None,
@@ -654,7 +818,8 @@ def probe_cloud(keys):
     def bedrock():
         access, secret = keys.get("awsAccessKeyId") or "", keys.get("awsSecretAccessKey") or ""
         region = keys.get("awsRegion") or "us-east-1"
-        if not (access and secret): return
+        if not (access and secret):
+            return
         url = f"https://bedrock.{region}.amazonaws.com/foundation-models"
         try:
             hdrs = aws_headers("GET", url, region, "bedrock", access, secret)
@@ -667,15 +832,19 @@ def probe_cloud(keys):
         take(rows, f"Bedrock catalog {total} models." if total else "AWS keys seated. Bedrock catalog did not answer.")
 
     workers = [threading.Thread(target=fn, daemon=True) for fn in (nvidia, openai, anthropic, xai, ollama_cloud, bedrock)]
-    for worker in workers: worker.start()
-    for worker in workers: worker.join(timeout=6)
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=6)
     return found, notes
+
 
 def merge_models(rows):
     rank = {"in_use": 3, "configured": 2, "reachable": 1}
     by_key, by_provider = {}, {}
     for row in rows:
-        if not row: continue
+        if not row:
+            continue
         key = (row["provider"].lower(), row["id"].lower())
         prior = by_key.get(key)
         if not prior or rank.get(row["status"], 0) > rank.get(prior["status"], 0):
@@ -686,7 +855,8 @@ def merge_models(rows):
     for provider, items in by_provider.items():
         live = [m for m in items if m["status"] == "in_use" and m["source"] == "wire"]
         named = [m for m in items if m.get("status") == "configured" and not str(m["id"]).endswith("-live")]
-        if not live or not named: continue
+        if not live or not named:
+            continue
         used = set()
         for ghost in live:
             via = (ghost.get("via") or "").lower()
@@ -707,6 +877,7 @@ def merge_models(rows):
     out.sort(key=lambda m: (-rank.get(m["status"], 0), 0 if m["role"] == "reasoning" else 1, m["provider"], m["name"]))
     return out[:40]
 
+
 def scan_models(keys=None, force_cloud=False, pid_names=None, running=None):
     found = []
     found.extend(probe_ollama())
@@ -715,14 +886,16 @@ def scan_models(keys=None, force_cloud=False, pid_names=None, running=None):
     found.extend(read_selected_models(running))
     notes = []
     now = time.time()
-    with lock: last_cloud = state["cloud_scan_at"]
+    with lock:
+        last_cloud = state["cloud_scan_at"]
     use_keys = keys if keys else env_keys()
     has_keys = any(use_keys.get(k) for k in ("nvidia", "openai", "anthropic", "ollama", "xai")) or (
         use_keys.get("awsAccessKeyId") and use_keys.get("awsSecretAccessKey"))
     if has_keys and (force_cloud or keys or now - last_cloud >= CLOUD_EVERY):
         cloud, notes = probe_cloud(use_keys)
         found.extend(cloud)
-        with lock: state["cloud_scan_at"] = now
+        with lock:
+            state["cloud_scan_at"] = now
     merged = merge_models(found)
     at = now_iso()
     with lock:
@@ -732,8 +905,8 @@ def scan_models(keys=None, force_cloud=False, pid_names=None, running=None):
         if state["armed"]:
             for item in merged:
                 key = (item.get("provider"), item.get("id"), item.get("status"))
-                if key in prior: continue
-                if item.get("status") != "in_use": continue
+                if key in prior or item.get("status") != "in_use":
+                    continue
                 place = "datacenter" if item.get("where") == "datacenter" else "local"
                 where = "at the datacenter" if place == "datacenter" else "on this computer"
                 via = f" via {item['via']}" if item.get("via") else ""
@@ -743,7 +916,8 @@ def scan_models(keys=None, force_cloud=False, pid_names=None, running=None):
                     "summary": f"{item['name']} is the {item['role']} model {where}{via}",
                 })
             for provider, mid, status in sorted(prior - now_set):
-                if status != "in_use": continue
+                if status != "in_use":
+                    continue
                 old = next((m for m in prior_rows if (m.get("provider"), m.get("id"), m.get("status")) == (provider, mid, status)), None)
                 place = "datacenter" if (old or {}).get("where") == "datacenter" else "local"
                 state["ledger"].append({
@@ -757,45 +931,76 @@ def scan_models(keys=None, force_cloud=False, pid_names=None, running=None):
         state["ledger"] = state["ledger"][-400:]
     return merged
 
+
+def _build_status_snapshot(process_count=None):
+    with lock:
+        snap = {
+            "armed": state["armed"], "platform": state["platform"], "machine": state["machine"],
+            "running": list(state["running"]), "seen": list(state["seen"]), "ledger": list(state["ledger"][-80:]),
+            "models": list(state["models"]), "last_model_scan": state["last_model_scan"],
+            "model_note": state["model_note"], "last_scan": state["last_scan"], "note": state["note"],
+        }
+        if process_count is not None:
+            snap["process_count"] = process_count
+        return snap
+
+
 def scan_once():
-    procs = list_processes(); found = {}
-    for proc in procs:
-        name = match_ai(proc)
-        if not name: continue
-        row = found.get(name) or {"name": name, "count": 0, "pids": [], "samples": []}
-        row["count"] += 1
-        if proc["pid"] not in row["pids"] and len(row["pids"]) < 32: row["pids"].append(proc["pid"])
-        if len(row["samples"]) < 3: row["samples"].append(proc["name"])
-        found[name] = row
-    at = now_iso(); running = sorted(found.values(), key=lambda r: r["name"].lower())
-    with lock:
-        prior = {item["name"] for item in state["running"]}; now_names = {item["name"] for item in running}
-        for item in running:
-            item["at"] = at
-            if item["name"] not in prior:
-                state["ledger"].append({"at": at, "kind": "start", "name": item["name"],
-                                        "source": "local",
-                                        "summary": f"{item['name']} is running on {state['machine']}"})
-            seen = next((s for s in state["seen"] if s["name"] == item["name"]), None)
-            if seen: seen["lastAt"] = at; seen["count"] = seen.get("count", 0) + 1; seen["pids"] = item["pids"]
-            else: state["seen"].append({"name": item["name"], "firstAt": at, "lastAt": at, "count": 1, "pids": item["pids"]})
-        if state["armed"]:
-            for name in sorted(prior - now_names):
-                state["ledger"].append({"at": at, "kind": "stop", "name": name, "source": "local",
-                                        "summary": f"{name} is no longer in the process list"})
-        state["running"] = running; state["last_scan"] = at; state["ledger"] = state["ledger"][-400:]
-        pid_names = {}
-        for item in running:
-            for pid in item.get("pids") or []:
-                pid_names[str(pid)] = item["name"]
-    scan_models(pid_names=pid_names, running=[item["name"] for item in running])
-    with lock:
-        snap = {"armed": state["armed"], "platform": state["platform"], "machine": state["machine"],
-                "running": list(state["running"]), "seen": list(state["seen"]), "ledger": list(state["ledger"][-80:]),
-                "models": list(state["models"]), "last_model_scan": state["last_model_scan"],
-                "model_note": state["model_note"], "last_scan": state["last_scan"], "note": state["note"],
-                "process_count": len(procs)}
-    save_ledger(); write_outbox(); push_to_conductor(); return snap
+    with _scan_lock:
+        procs = list_processes()
+        found = {}
+        for proc in procs:
+            name = match_ai(proc)
+            if not name:
+                continue
+            row = found.get(name) or {"name": name, "count": 0, "pids": [], "samples": []}
+            row["count"] += 1
+            if proc["pid"] not in row["pids"] and len(row["pids"]) < 32:
+                row["pids"].append(proc["pid"])
+            if len(row["samples"]) < 3:
+                row["samples"].append(proc["name"])
+            found[name] = row
+        at = now_iso()
+        running = sorted(found.values(), key=lambda r: r["name"].lower())
+        with lock:
+            prior = {item["name"] for item in state["running"]}
+            now_names = {item["name"] for item in running}
+            for item in running:
+                item["at"] = at
+                if item["name"] not in prior:
+                    state["ledger"].append({
+                        "at": at, "kind": "start", "name": item["name"],
+                        "source": "local",
+                        "summary": f"{item['name']} is running on {state['machine']}",
+                    })
+                seen = next((s for s in state["seen"] if s["name"] == item["name"]), None)
+                if seen:
+                    seen["lastAt"] = at
+                    seen["count"] = seen.get("count", 0) + 1
+                    seen["pids"] = item["pids"]
+                else:
+                    state["seen"].append({"name": item["name"], "firstAt": at, "lastAt": at, "count": 1, "pids": item["pids"]})
+            if state["armed"]:
+                for name in sorted(prior - now_names):
+                    state["ledger"].append({
+                        "at": at, "kind": "stop", "name": name, "source": "local",
+                        "summary": f"{name} is no longer in the process list",
+                    })
+            state["running"] = running
+            state["last_scan"] = at
+            state["ledger"] = state["ledger"][-400:]
+            pid_names = {}
+            for item in running:
+                for pid in item.get("pids") or []:
+                    pid_names[str(pid)] = item["name"]
+            running_names = [item["name"] for item in running]
+        scan_models(pid_names=pid_names, running=running_names)
+        snap = _build_status_snapshot(process_count=len(procs))
+        save_ledger()
+        write_outbox()
+        push_to_conductor()
+        return snap
+
 
 def private_roster(skip):
     path = HERE / "squadron.local.json"
@@ -842,6 +1047,7 @@ def private_roster(skip):
             "private": True,
         })
     return out
+
 
 def conductor_snapshot(include_private=True):
     with lock:
@@ -905,37 +1111,57 @@ def conductor_snapshot(include_private=True):
                 "beings": beings, "note": state["note"], "model_note": state["model_note"],
                 "standing": standing}
 
+
 def write_outbox():
-    tmp = OUTBOX.with_suffix(".json.tmp"); tmp.write_text(json.dumps(conductor_snapshot(), indent=2), encoding="utf-8"); tmp.replace(OUTBOX)
+    _atomic_write_json(OUTBOX, conductor_snapshot())
+
 
 def push_to_conductor():
-    with lock: url = state["conductor_url"]
-    if not url: return
-    req = urllib.request.Request(url, data=json.dumps(conductor_snapshot(include_private=False)).encode("utf-8"), method="POST",
+    with lock:
+        url = state["conductor_url"]
+    if not url:
+        return
+    ok, clean = validate_conductor_url(url)
+    if not ok or not clean:
+        with lock:
+            state["conductor_last_error"] = clean or "Invalid hook URL"
+        return
+    payload = json.dumps(conductor_snapshot(include_private=False)).encode("utf-8")
+    req = urllib.request.Request(clean, data=payload, method="POST",
                                  headers={"Content-Type": "application/json", "User-Agent": "Honesty-Local"})
     try:
-        with urllib.request.urlopen(req, timeout=4) as res: res.read(256)
-        with lock: state["conductor_last_push"] = now_iso(); state["conductor_last_error"] = None
+        with urllib.request.urlopen(req, timeout=4) as res:
+            res.read(256)
+        with lock:
+            state["conductor_last_push"] = now_iso()
+            state["conductor_last_error"] = None
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        with lock: state["conductor_last_error"] = str(exc)[:240]
+        with lock:
+            state["conductor_last_error"] = str(exc)[:240]
+
 
 def report_text(snap):
     lines = ["HONESTY LOCAL", f"Machine: {snap.get('machine')}", f"Platform: {snap.get('platform')}",
              f"Scan: {snap.get('last_scan')}", f"Watch: {'armed' if snap.get('armed') else 'at rest'}", "", "RUNNING NOW"]
     running = snap.get("running") or []
-    if not running: lines.append("  None of the named AI desktop programs are in the process list.")
+    if not running:
+        lines.append("  None of the named AI desktop programs are in the process list.")
     else:
-        for item in running: lines.append(f"  {item['name']} · {item['count']} process · pids {', '.join(item['pids'])}")
+        for item in running:
+            lines.append(f"  {item['name']} · {item['count']} process · pids {', '.join(item['pids'])}")
     lines += ["", "ANSWERING NOW"]
     models = [m for m in (snap.get("models") or []) if m.get("status") == "in_use"]
-    if not models: lines.append("  None answering right now.")
+    if not models:
+        lines.append("  None answering right now.")
     else:
         for item in models:
             where = "datacenter" if item.get("where") == "datacenter" else "this computer"
             via = f" via {item['via']}" if item.get("via") else ""
             lines.append(f"  {item.get('name')} · {item.get('provider')} · {item.get('status')} · {item.get('role')} · {where}{via}")
-    if snap.get("model_note"): lines += ["", snap["model_note"]]
+    if snap.get("model_note"):
+        lines += ["", snap["model_note"]]
     return "\n".join(lines) + "\n"
+
 
 PAGE = """<!DOCTYPE html><html><head><meta charset=\"utf-8\"/><title>Honesty Local</title>
 <style>body{margin:0;background:#0e0d0b;color:#efece4;font:16px/1.5 system-ui} .w{max-width:960px;margin:0 auto;padding:28px 20px} a{color:#8a9188}</style></head>
@@ -967,51 +1193,104 @@ document.getElementById(\"seat\").onclick=async()=>{const url=document.getElemen
 paint();setInterval(paint,8000);
 </script></body></html>"""
 
+
+def _allowed_origin(origin: str) -> str | None:
+    if not origin:
+        return f"http://127.0.0.1:{PORT}"
+    if origin == "null":
+        return "null"
+    parsed = urlparse(origin)
+    if parsed.scheme in ("http", "https") and parsed.hostname in ("127.0.0.1", "localhost", "::1"):
+        return origin
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
-    def log_message(self, fmt, *args): sys.stderr.write("[honesty] " + (fmt % args) + "\n")
+    def log_message(self, fmt, *args):
+        sys.stderr.write("[honesty] " + (fmt % args) + "\n")
+
     def _cors(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
+        origin = self.headers.get("Origin") or ""
+        allowed = _allowed_origin(origin)
+        if allowed:
+            self.send_header("Access-Control-Allow-Origin", allowed)
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Honesty-Filename")
         self.send_header("Cache-Control", "no-store")
+
     def _send(self, code, body, content_type):
-        self.send_response(code); self._cors(); self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
-    def _json(self, payload, code=200): self._send(code, json.dumps(payload).encode("utf-8"), "application/json")
-    def do_OPTIONS(self): self.send_response(204); self._cors(); self.end_headers()
+        self.send_response(code)
+        self._cors()
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, payload, code=200):
+        self._send(code, json.dumps(payload).encode("utf-8"), "application/json")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._cors()
+        self.end_headers()
+
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/index.html"): self._send(200, PAGE.encode("utf-8"), "text/html; charset=utf-8"); return
-        if path in ("/conductor", "/conductor/"): self._send(200, CONDUCTOR_PAGE.encode("utf-8"), "text/html; charset=utf-8"); return
+        if path in ("/", "/index.html"):
+            self._send(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
+            return
+        if path in ("/conductor", "/conductor/"):
+            self._send(200, CONDUCTOR_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+            return
         if path == "/api/status":
-            with lock: self._json({"armed": state["armed"], "platform": state["platform"], "machine": state["machine"],
-                                  "running": list(state["running"]), "seen": list(state["seen"]),
-                                  "models": list(state["models"]), "model_note": state["model_note"],
-                                  "last_model_scan": state["last_model_scan"],
-                                  "ledger": list(state["ledger"][-80:]), "last_scan": state["last_scan"], "note": state["note"]}); return
+            self._json(_build_status_snapshot())
+            return
         if path == "/api/models":
-            with lock: self._json({"models": list(state["models"]), "note": state["model_note"],
-                                  "last_scan": state["last_model_scan"], "machine": state["machine"]}); return
-        if path == "/api/conductor": self._json(conductor_snapshot()); return
+            with lock:
+                self._json({"models": list(state["models"]), "note": state["model_note"],
+                            "last_scan": state["last_model_scan"], "machine": state["machine"]})
+            return
+        if path == "/api/conductor":
+            self._json(conductor_snapshot())
+            return
         if path == "/api/report.txt":
-            with lock: self._send(200, report_text(dict(state)).encode("utf-8"), "text/plain; charset=utf-8"); return
+            with lock:
+                self._send(200, report_text(dict(state)).encode("utf-8"), "text/plain; charset=utf-8")
+            return
         self._send(404, b"not found", "text/plain")
+
     def do_POST(self):
+        origin = self.headers.get("Origin") or ""
+        if origin and not _allowed_origin(origin):
+            self._json({"ok": False, "error": "Cross-origin access denied."}, 403)
+            return
         path = urlparse(self.path).path
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self._json({"ok": False, "error": "Invalid Content-Length."}, 400)
+            return
+        if length < 0:
+            self._json({"ok": False, "error": "Invalid Content-Length."}, 400)
+            return
         if path == "/api/bench":
             if length <= 0:
-                self._json({"ok": False, "error": "No recording reached the bench."}, 400); return
+                self._json({"ok": False, "error": "No recording reached the bench."}, 400)
+                return
             if length > 500 * 1024 * 1024:
-                self._json({"ok": False, "error": "That recording is too large for this desk."}, 400); return
+                self._json({"ok": False, "error": "That recording is too large for this desk."}, 400)
+                return
             raw = self.rfile.read(length)
-            name = self.headers.get("X-Honesty-Filename") or "recording.mp4"
+            name = os.path.basename(self.headers.get("X-Honesty-Filename") or "recording.mp4")[:160]
             try:
                 result = process_recording(raw, name)
             except RuntimeError as exc:
-                self._json({"ok": False, "error": str(exc)}, 400); return
+                self._json({"ok": False, "error": str(exc)}, 400)
+                return
             except Exception as exc:
-                self._json({"ok": False, "error": f"Bench failed: {exc}"}, 500); return
+                self._json({"ok": False, "error": f"Bench failed: {exc}"}, 500)
+                return
             at = now_iso()
             with lock:
                 summary = f"{result.get('filename')} · heard {result.get('duration', 0):.0f}s"
@@ -1019,17 +1298,29 @@ class Handler(BaseHTTPRequestHandler):
                     summary += f" · watched via {result.get('watcher')}"
                 else:
                     summary += " · picture not watched"
-                state["ledger"].append({"at": at, "kind": "other", "name": "Bench",
-                                        "summary": summary})
+                state["ledger"].append({"at": at, "kind": "other", "name": "Bench", "summary": summary})
                 state["ledger"] = state["ledger"][-400:]
             save_ledger()
-            self._json(result); return
+            self._json(result)
+            return
+        if length > MAX_PROBE_BYTES:
+            self._json({"ok": False, "error": "Request body too large."}, 413)
+            return
         raw = self.rfile.read(length) if length else b"{}"
-        try: body = json.loads(raw.decode("utf-8") or "{}")
-        except json.JSONDecodeError: body = {}
+        try:
+            body = json.loads(raw.decode("utf-8") or "{}")
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
         if path == "/api/arm":
-            with lock: state["armed"] = bool(body.get("armed", True)); self._json(scan_once()); return
-        if path == "/api/scan": self._json(scan_once()); return
+            with lock:
+                state["armed"] = bool(body.get("armed", True))
+            self._json(scan_once())
+            return
+        if path == "/api/scan":
+            self._json(scan_once())
+            return
         if path == "/api/models/probe":
             keys = {
                 "nvidia": str(body.get("nvidia") or "").strip(),
@@ -1043,41 +1334,64 @@ class Handler(BaseHTTPRequestHandler):
             }
             merged_keys = env_keys()
             for key, val in keys.items():
-                if val: merged_keys[key] = val
+                if val:
+                    merged_keys[key] = val
             with lock:
                 pid_names = {}
                 running_names = [item["name"] for item in state["running"]]
                 for item in state["running"]:
                     for pid in item.get("pids") or []:
                         pid_names[str(pid)] = item["name"]
-            models = scan_models(keys=merged_keys, force_cloud=True, pid_names=pid_names, running=running_names)
+            with _scan_lock:
+                models = scan_models(keys=merged_keys, force_cloud=True, pid_names=pid_names, running=running_names)
             with lock:
                 self._json({"ok": True, "models": list(state["models"]) if models is not None else models,
                             "note": state["model_note"], "last_scan": state["last_model_scan"]})
             return
         if path == "/api/conductor/seat":
-            url = body.get("url"); clean = url.strip() if isinstance(url, str) else ""
-            if clean and not clean.startswith("http"): self._json({"ok": False, "error": "Hook has to start with http."}, 400); return
+            url = body.get("url")
+            if url is not None and not isinstance(url, str):
+                self._json({"ok": False, "error": "Hook has to start with http."}, 400)
+                return
+            ok, clean = validate_conductor_url(url or "")
+            if not ok:
+                self._json({"ok": False, "error": clean}, 400)
+                return
             seated = clean or None
-            with lock: state["conductor_url"] = seated; state["conductor_last_error"] = None
-            save_hook(seated)
-            if seated: push_to_conductor()
-            self._json(conductor_snapshot()); return
-        if path == "/api/conductor/ingest":
             with lock:
-                state["ledger"].append({"at": now_iso(), "kind": "other", "name": str(body.get("name") or "Conductor"),
-                                        "summary": str(body.get("summary") or "Conductor sent a ruling.")})
+                state["conductor_url"] = seated
+                state["conductor_last_error"] = None
+            save_hook(seated)
+            if seated:
+                threading.Thread(target=push_to_conductor, daemon=True).start()
+            self._json(conductor_snapshot())
+            return
+        if path == "/api/conductor/ingest":
+            if length > MAX_INGEST_BYTES:
+                self._json({"ok": False, "error": "Ingest payload too large."}, 413)
+                return
+            name = str(body.get("name") or "Conductor").strip()[:80]
+            summary = str(body.get("summary") or "Conductor sent a ruling.").strip()[:320]
+            with lock:
+                state["ledger"].append({"at": now_iso(), "kind": "other", "name": name, "summary": summary})
                 state["ledger"] = state["ledger"][-400:]
-            save_ledger(); self._json({"ok": True}); return
+            save_ledger()
+            self._json({"ok": True})
+            return
         self._send(404, b"not found", "text/plain")
+
 
 def loop():
     while True:
-        with lock: armed = state["armed"]
+        with lock:
+            armed = state["armed"]
         if armed:
-            try: scan_once()
-            except Exception as exc: sys.stderr.write(f"[honesty] scan failed: {exc}\n")
+            try:
+                scan_once()
+            except Exception as exc:
+                sys.stderr.write(f"[honesty] scan failed: {exc}\n")
         time.sleep(8)
+
 
 def self_test():
     assert host_provider("api.anthropic.com") == "Anthropic"
@@ -1146,10 +1460,15 @@ def self_test():
     assert parsed and parsed["remote"] == "[2606:4700:4408::ac40:9bd1]:443"
     assert remote_host(parsed["remote"]) == "2606:4700:4408::ac40:9bd1"
     assert model_role("o3-mini") == "reasoning"
+    assert model_role("foo-v1o3-bar") == "chat"
     assert model_role("claude-sonnet-4-5") == "reasoning"
     assert model_role("meta/llama-3.1-nemotron-70b-instruct") == "reasoning"
     assert model_role("whisper-1") == "chat"
     assert keep_reachable("gpt-4o")
+    assert not validate_conductor_url("http://169.254.169.254/latest/meta-data")[0]
+    assert validate_conductor_url("http://127.0.0.1:8788/ingest")[0]
+    assert _allowed_origin("http://127.0.0.1:8788") == "http://127.0.0.1:8788"
+    assert _allowed_origin("https://evil.example.com") is None
     assert bench_self_test() == 0
     now = now_iso()
     merged = merge_models([
@@ -1208,10 +1527,15 @@ def self_test():
     sys.stdout.write("honesty-local self-test ok\n")
     return 0
 
+
 def main():
-    if "--self-test" in sys.argv: return self_test()
-    load_ledger(); snap = scan_once()
-    if "--once" in sys.argv: sys.stdout.write(report_text(snap)); return 0
+    if "--self-test" in sys.argv:
+        return self_test()
+    load_ledger()
+    snap = scan_once()
+    if "--once" in sys.argv:
+        sys.stdout.write(report_text(snap))
+        return 0
     threading.Thread(target=loop, daemon=True).start()
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     url = f"http://{HOST}:{PORT}"
@@ -1223,11 +1547,16 @@ def main():
         f"Yours. No paywall.\n"
     )
     if "--no-browser" not in sys.argv and os.environ.get("HONESTY_NO_BROWSER") != "1":
-        try: webbrowser.open(f"{url}/conductor" if "--conductor" in sys.argv else url)
-        except Exception: pass
-    try: httpd.serve_forever()
-    except KeyboardInterrupt: return 0
+        try:
+            webbrowser.open(f"{url}/conductor" if "--conductor" in sys.argv else url)
+        except Exception:
+            pass
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        return 0
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
