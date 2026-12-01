@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Honesty Tab Watch",
+  "version": "1.0.0",
+  "description": "Reports all open Chrome tabs, every named AI in a tab, and which model is answering to Honesty Local (127.0.0.1:8787).",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8787/*",
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Honesty Tab Watch"
+  }
+}

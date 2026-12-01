@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      width: 340px;
+      max-height: 520px;
+      overflow-y: auto;
+      margin: 0;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #0d0d0f;
+      color: #f4f4f5;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .title { font-weight: 700; font-size: 13px; letter-spacing: 0.04em; }
+    .section { margin-top: 10px; font-size: 11px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.06em; }
+    .pill { padding: 2px 7px; border-radius: 3px; font-size: 10px; font-weight: 600; }
+    .ok { background: #14532d; color: #bbf7d0; }
+    .off { background: #27272a; color: #a1a1aa; }
+    .warn { background: #78350f; color: #fde68a; }
+    .model { background: #1e3a8a; color: #bfdbfe; padding: 1px 5px; border-radius: 3px; font-size: 10px; }
+    ul { list-style: none; padding: 0; margin: 6px 0 0 0; border-top: 1px solid #27272a; }
+    li { padding: 6px 0; border-bottom: 1px solid #27272a; }
+    .sub { color: #a1a1aa; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    button {
+      background: #27272a; color: #fff; border: 1px solid #3f3f46;
+      padding: 5px 10px; cursor: pointer; font-family: inherit; font-size: 11px;
+    }
+    button:hover { background: #3f3f46; }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <span class="title">HONESTY · CHROME TABS</span>
+    <span id="armBadge" class="pill off">OFF</span>
+  </div>
+
+  <div class="row">
+    <span class="sub">127.0.0.1:8787</span>
+    <span id="localBadge" class="pill warn">CHECKING</span>
+  </div>
+
+  <div class="row">
+    <button id="toggleBtn">Turn Off</button>
+    <button id="syncBtn">Scan Tabs Now</button>
+  </div>
+
+  <div class="section">AI Systems in Tabs (<span id="aiCount">0</span>)</div>
+  <ul id="aiList"></ul>
+
+  <div class="section">All Open Tabs (<span id="tabCount">0</span>)</div>
+  <ul id="allList"></ul>
+
+  <script src="popup.js"></script>
+</body>
+</html>

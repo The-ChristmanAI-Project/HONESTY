@@ -88,6 +88,7 @@ NIM_PORTS = (8000, 8001, 9000, 1234)
 CURRENT_HOURS = 2.0
 MAX_INGEST_BYTES = 16 * 1024
 MAX_BODY_BYTES = 16 * 1024
+MAX_TABS_BYTES = 512 * 1024
 SKIP_MODEL_KEYS = {
     "cachedgrowthbookfeatures", "cachedgrowthbook", "cachedexperimentfeatures",
     "cachedexperimentdata", "tengu_auto_mode_config",
@@ -107,7 +108,8 @@ state = {"armed": True, "started_at": datetime.now(timezone.utc).isoformat(), "p
          "machine": platform.node(), "running": [], "seen": [], "ledger": [], "last_scan": None,
          "models": [], "last_model_scan": None, "model_note": None,
          "note": "Honesty Local reads programs on this computer and which model is answering. Browser tabs are not programs.",
-         "conductor_url": None, "conductor_last_push": None, "conductor_last_error": None}
+         "conductor_url": None, "conductor_last_push": None, "conductor_last_error": None,
+         "tabs": {"totalTabs": 0, "tabs": [], "matched": [], "browser": None, "armed": True, "sentAt": None, "receivedAt": None}}
 _dns_cache = {"at": 0.0, "ips": {}}
 
 
@@ -946,7 +948,7 @@ def conductor_snapshot(include_private=True):
         return {"source": "honesty-local", "version": 1, "seated": True, "wing": "Honesty",
                 "hook": state["conductor_url"], "armed": state["armed"], "platform": state["platform"],
                 "machine": state["machine"], "last_scan": state["last_scan"],
-                "conductor_url": state["conductor_url"], "conductor_last_push": state["conductor_last_push"],
+                "conductor_url": state["conductor_url"], "tabs": dict(state["tabs"]), "conductor_last_push": state["conductor_last_push"],
                 "conductor_last_error": state["conductor_last_error"], "running": list(state["running"]),
                 "seen": list(state["seen"]), "models": models, "ledger": list(state["ledger"][-80:]),
                 "beings": beings, "note": state["note"], "model_note": state["model_note"],
@@ -1039,6 +1041,8 @@ def _allowed_origin(origin: str) -> str | None:
     if not origin:
         return f"http://127.0.0.1:{PORT}"
     parsed = urlparse(origin)
+    if parsed.scheme == "chrome-extension" and parsed.hostname:
+        return origin
     if parsed.scheme in ("http", "https") and parsed.hostname in ("127.0.0.1", "localhost", "::1"):
         return origin
     return None
@@ -1097,6 +1101,10 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 self._send(200, report_text(dict(state)).encode("utf-8"), "text/plain; charset=utf-8")
             return
+        if path == "/api/tabs":
+            with lock:
+                self._json({"ok": True, **dict(state["tabs"])})
+            return
         self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
@@ -1142,7 +1150,8 @@ class Handler(BaseHTTPRequestHandler):
             save_ledger()
             self._json(result)
             return
-        if length > MAX_BODY_BYTES:
+        cap = MAX_TABS_BYTES if path == "/api/tabs" else MAX_BODY_BYTES
+        if length > cap:
             self._json({"ok": False, "error": "Request body too large."}, 413)
             return
         raw = self.rfile.read(length) if length else b"{}"
@@ -1159,6 +1168,24 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/scan":
             self._json(scan_once())
+            return
+        if path == "/api/tabs":
+            tabs_list = body.get("tabs") if isinstance(body.get("tabs"), list) else []
+            matched_list = body.get("matched") if isinstance(body.get("matched"), list) else []
+            snapshot = {
+                "source": str(body.get("source") or "honesty-extension")[:80],
+                "browser": str(body.get("browser") or "")[:40] or None,
+                "armed": bool(body.get("armed", True)),
+                "reason": str(body.get("reason") or "event")[:40],
+                "sentAt": body.get("sentAt"),
+                "receivedAt": now_iso(),
+                "totalTabs": int(body.get("totalTabs") or len(tabs_list)),
+                "tabs": tabs_list[:500],
+                "matched": matched_list[:200],
+            }
+            with lock:
+                state["tabs"] = snapshot
+            self._json({"ok": True, "totalTabs": snapshot["totalTabs"], "matchedCount": len(snapshot["matched"])})
             return
         if path == "/api/conductor/seat":
             url = body.get("url")
