@@ -1038,8 +1038,6 @@ paint();setInterval(paint,8000);
 def _allowed_origin(origin: str) -> str | None:
     if not origin:
         return f"http://127.0.0.1:{PORT}"
-    if origin == "null":
-        return "null"
     parsed = urlparse(origin)
     if parsed.scheme in ("http", "https") and parsed.hostname in ("127.0.0.1", "localhost", "::1"):
         return origin
@@ -1284,6 +1282,7 @@ def self_test():
     assert validate_conductor_url("http://127.0.0.1:8788/ingest")[0]
     assert _allowed_origin("http://127.0.0.1:8788") == "http://127.0.0.1:8788"
     assert _allowed_origin("https://evil.example.com") is None
+    assert _allowed_origin("null") is None
     assert bench_self_test() == 0
     now = now_iso()
     merged = merge_models([
