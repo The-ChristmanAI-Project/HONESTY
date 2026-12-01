@@ -6,7 +6,7 @@ The desk is 8788. Conductor hooks live here: /api/conductor, /api/conductor/seat
 /api/conductor/ingest, conductor-outbox.json. Never replace this file with a placeholder.
 """
 from __future__ import annotations
-import functools, hashlib, hmac, ipaddress, json, os, platform, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request, webbrowser
+import functools, ipaddress, json, os, platform, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request, webbrowser
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -45,7 +45,7 @@ DC_HOSTS = {
     "api.anthropic.com": "Anthropic", "claude.ai": "Anthropic",
     "api.openai.com": "OpenAI", "chatgpt.com": "OpenAI", "www.chatgpt.com": "OpenAI",
     "chat.openai.com": "OpenAI", "ab.chatgpt.com": "OpenAI", "ws.chatgpt.com": "OpenAI",
-    "api.x.ai": "xAI", "grok.x.ai": "xAI",
+    "api.x.ai": "xAI", "grok.x.ai": "xAI", "grok.com": "xAI",
     "integrate.api.nvidia.com": "NVIDIA", "inference.nvidia.com": "NVIDIA",
     "ai.api.nvidia.com": "NVIDIA", "api.nvcf.nvidia.com": "NVIDIA",
     "generativelanguage.googleapis.com": "Google", "gemini.google.com": "Google",
@@ -85,10 +85,9 @@ FLAGSHIP_MARK = ("gpt-4o", "gpt-4.1", "gpt-5", "claude-3", "claude-sonnet", "cla
                  "mistral-large", "qwen2.5", "deepseek", "nemotron", "grok")
 SHORT_MARKS = {"o1", "o3", "o4", "r1"}
 NIM_PORTS = (8000, 8001, 9000, 1234)
-CLOUD_EVERY = 60
 CURRENT_HOURS = 2.0
 MAX_INGEST_BYTES = 16 * 1024
-MAX_PROBE_BYTES = 32 * 1024
+MAX_BODY_BYTES = 16 * 1024
 SKIP_MODEL_KEYS = {
     "cachedgrowthbookfeatures", "cachedgrowthbook", "cachedexperimentfeatures",
     "cachedexperimentdata", "tengu_auto_mode_config",
@@ -106,7 +105,7 @@ _dns_lock = threading.Lock()
 
 state = {"armed": True, "started_at": datetime.now(timezone.utc).isoformat(), "platform": platform.system(),
          "machine": platform.node(), "running": [], "seen": [], "ledger": [], "last_scan": None,
-         "models": [], "last_model_scan": None, "cloud_scan_at": 0.0, "model_note": None,
+         "models": [], "last_model_scan": None, "model_note": None,
          "note": "Honesty Local reads programs on this computer and which model is answering. Browser tabs are not programs.",
          "conductor_url": None, "conductor_last_push": None, "conductor_last_error": None}
 _dns_cache = {"at": 0.0, "ips": {}}
@@ -386,25 +385,6 @@ def model_row(mid, name, provider, where, status, source, host=None, via=None, a
     return {"id": clean[:160], "name": label[:160], "provider": provider, "where": where,
             "role": model_role(clean + " " + label), "status": status, "source": source,
             "host": host, "via": via, "at": at or now_iso()}
-
-
-def env_keys():
-    def first(*names):
-        for name in names:
-            val = os.environ.get(name)
-            if isinstance(val, str) and val.strip():
-                return val.strip()
-        return ""
-    return {
-        "nvidia": first("NVIDIA_API_KEY", "NGC_API_KEY", "NVAPI_KEY"),
-        "openai": first("OPENAI_API_KEY"),
-        "anthropic": first("ANTHROPIC_API_KEY", "CLAUDE_API_KEY"),
-        "ollama": first("OLLAMA_API_KEY"),
-        "xai": first("XAI_API_KEY"),
-        "awsAccessKeyId": first("AWS_ACCESS_KEY_ID"),
-        "awsSecretAccessKey": first("AWS_SECRET_ACCESS_KEY"),
-        "awsRegion": first("AWS_REGION", "AWS_DEFAULT_REGION") or "us-east-1",
-    }
 
 
 def resolve_dc_ips():
@@ -712,133 +692,6 @@ def read_recent_sessions():
     return found
 
 
-def aws_headers(method, url, region, service, access, secret, payload=b""):
-    parsed = urlparse(url)
-    host = parsed.netloc
-    now = datetime.now(timezone.utc)
-    amz_date = now.strftime("%Y%m%dT%H%M%SZ")
-    datestamp = now.strftime("%Y%m%d")
-    payload_hash = hashlib.sha256(payload).hexdigest()
-    canonical_headers = f"host:{host}\nx-amz-date:{amz_date}\n"
-    signed_headers = "host;x-amz-date"
-    canonical_request = f"{method}\n{parsed.path or '/'}\n{parsed.query}\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
-    scope = f"{datestamp}/{region}/{service}/aws4_request"
-    string_to_sign = f"AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{hashlib.sha256(canonical_request.encode()).hexdigest()}"
-    def sign(key, msg):
-        return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
-    k_date = sign(("AWS4" + secret).encode("utf-8"), datestamp)
-    k_region = hmac.new(k_date, region.encode(), hashlib.sha256).digest()
-    k_service = hmac.new(k_region, service.encode(), hashlib.sha256).digest()
-    k_signing = hmac.new(k_service, b"aws4_request", hashlib.sha256).digest()
-    signature = hmac.new(k_signing, string_to_sign.encode(), hashlib.sha256).hexdigest()
-    auth = f"AWS4-HMAC-SHA256 Credential={access}/{scope}, SignedHeaders={signed_headers}, Signature={signature}"
-    return {"Authorization": auth, "X-Amz-Date": amz_date, "Host": host}
-
-
-def probe_cloud(keys):
-    found, notes = [], []
-    bag = threading.Lock()
-
-    def take(rows, note):
-        with bag:
-            found.extend(rows)
-            if note:
-                notes.append(note)
-
-    def from_list(items, provider, source, host, id_key="id", name_key=None, filter_ids=True):
-        out, kept = [], 0
-        if not isinstance(items, list):
-            return out, 0
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            mid = str(item.get(id_key) or item.get("name") or item.get("model") or "")
-            if filter_ids and not keep_reachable(mid):
-                continue
-            label = str(item.get(name_key) or mid) if name_key else mid
-            row = model_row(mid, label, provider, "datacenter", "reachable", source, host=host)
-            if row:
-                out.append(row)
-                kept += 1
-            if kept >= 8:
-                break
-        return out, len(items)
-
-    def nvidia():
-        token = keys.get("nvidia") or ""
-        if not token:
-            return
-        data = http_json("https://integrate.api.nvidia.com/v1/models",
-                         {"Authorization": f"Bearer {token}"}, timeout=4)
-        rows, total = from_list(data.get("data") if isinstance(data, dict) else None,
-                                "NVIDIA", "nvidia-catalog", "integrate.api.nvidia.com")
-        take(rows, f"NVIDIA catalog {total} models." if total else "NVIDIA key seated. Catalog did not answer.")
-
-    def openai():
-        token = keys.get("openai") or ""
-        if not token:
-            return
-        data = http_json("https://api.openai.com/v1/models",
-                         {"Authorization": f"Bearer {token}"}, timeout=4)
-        rows, total = from_list(data.get("data") if isinstance(data, dict) else None,
-                                "OpenAI", "openai-catalog", "api.openai.com")
-        take(rows, f"OpenAI catalog {total} models." if total else "OpenAI key seated. Catalog did not answer.")
-
-    def anthropic():
-        token = keys.get("anthropic") or ""
-        if not token:
-            return
-        data = http_json("https://api.anthropic.com/v1/models",
-                         {"x-api-key": token, "anthropic-version": "2023-06-01"}, timeout=4)
-        rows, total = from_list(data.get("data") if isinstance(data, dict) else None,
-                                "Anthropic", "anthropic-catalog", "api.anthropic.com",
-                                name_key="display_name", filter_ids=False)
-        take(rows, f"Anthropic catalog {total} models." if total else "Anthropic key seated. Catalog did not answer.")
-
-    def xai():
-        token = keys.get("xai") or ""
-        if not token:
-            return
-        data = http_json("https://api.x.ai/v1/models",
-                         {"Authorization": f"Bearer {token}"}, timeout=4)
-        rows, total = from_list(data.get("data") if isinstance(data, dict) else None,
-                                "xAI", "xai-catalog", "api.x.ai", filter_ids=False)
-        take(rows, f"xAI catalog {total} models." if total else "xAI key seated. Catalog did not answer.")
-
-    def ollama_cloud():
-        token = keys.get("ollama") or ""
-        if not token:
-            return
-        data = http_json("https://ollama.com/api/tags",
-                         {"Authorization": f"Bearer {token}"}, timeout=4)
-        rows, total = from_list(data.get("models") if isinstance(data, dict) else None,
-                                "Ollama", "ollama-cloud", "ollama.com", filter_ids=False)
-        take(rows, f"Ollama cloud {total} models." if total else None)
-
-    def bedrock():
-        access, secret = keys.get("awsAccessKeyId") or "", keys.get("awsSecretAccessKey") or ""
-        region = keys.get("awsRegion") or "us-east-1"
-        if not (access and secret):
-            return
-        url = f"https://bedrock.{region}.amazonaws.com/foundation-models"
-        try:
-            hdrs = aws_headers("GET", url, region, "bedrock", access, secret)
-            data = http_json(url, hdrs, timeout=5)
-        except (ValueError, OSError):
-            data = None
-        rows, total = from_list(data.get("modelSummaries") if isinstance(data, dict) else None,
-                                "AWS", "bedrock-catalog", f"bedrock.{region}.amazonaws.com",
-                                id_key="modelId", name_key="modelName")
-        take(rows, f"Bedrock catalog {total} models." if total else "AWS keys seated. Bedrock catalog did not answer.")
-
-    workers = [threading.Thread(target=fn, daemon=True) for fn in (nvidia, openai, anthropic, xai, ollama_cloud, bedrock)]
-    for worker in workers:
-        worker.start()
-    for worker in workers:
-        worker.join(timeout=6)
-    return found, notes
-
-
 def merge_models(rows):
     rank = {"in_use": 3, "configured": 2, "reachable": 1}
     by_key, by_provider = {}, {}
@@ -878,24 +731,12 @@ def merge_models(rows):
     return out[:40]
 
 
-def scan_models(keys=None, force_cloud=False, pid_names=None, running=None):
+def scan_models(pid_names=None, running=None):
     found = []
     found.extend(probe_ollama())
     found.extend(probe_openai_compat_local())
     found.extend(probe_wire(pid_names or {}))
     found.extend(read_selected_models(running))
-    notes = []
-    now = time.time()
-    with lock:
-        last_cloud = state["cloud_scan_at"]
-    use_keys = keys if keys else env_keys()
-    has_keys = any(use_keys.get(k) for k in ("nvidia", "openai", "anthropic", "ollama", "xai")) or (
-        use_keys.get("awsAccessKeyId") and use_keys.get("awsSecretAccessKey"))
-    if has_keys and (force_cloud or keys or now - last_cloud >= CLOUD_EVERY):
-        cloud, notes = probe_cloud(use_keys)
-        found.extend(cloud)
-        with lock:
-            state["cloud_scan_at"] = now
     merged = merge_models(found)
     at = now_iso()
     with lock:
@@ -927,7 +768,7 @@ def scan_models(keys=None, force_cloud=False, pid_names=None, running=None):
                 })
         state["models"] = merged
         state["last_model_scan"] = at
-        state["model_note"] = " ".join(notes) if notes else None
+        state["model_note"] = None
         state["ledger"] = state["ledger"][-400:]
     return merged
 
@@ -1303,7 +1144,7 @@ class Handler(BaseHTTPRequestHandler):
             save_ledger()
             self._json(result)
             return
-        if length > MAX_PROBE_BYTES:
+        if length > MAX_BODY_BYTES:
             self._json({"ok": False, "error": "Request body too large."}, 413)
             return
         raw = self.rfile.read(length) if length else b"{}"
@@ -1320,33 +1161,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/scan":
             self._json(scan_once())
-            return
-        if path == "/api/models/probe":
-            keys = {
-                "nvidia": str(body.get("nvidia") or "").strip(),
-                "openai": str(body.get("openai") or "").strip(),
-                "anthropic": str(body.get("anthropic") or "").strip(),
-                "ollama": str(body.get("ollama") or "").strip(),
-                "xai": str(body.get("xai") or "").strip(),
-                "awsAccessKeyId": str(body.get("awsAccessKeyId") or "").strip(),
-                "awsSecretAccessKey": str(body.get("awsSecretAccessKey") or "").strip(),
-                "awsRegion": str(body.get("awsRegion") or "").strip() or "us-east-1",
-            }
-            merged_keys = env_keys()
-            for key, val in keys.items():
-                if val:
-                    merged_keys[key] = val
-            with lock:
-                pid_names = {}
-                running_names = [item["name"] for item in state["running"]]
-                for item in state["running"]:
-                    for pid in item.get("pids") or []:
-                        pid_names[str(pid)] = item["name"]
-            with _scan_lock:
-                models = scan_models(keys=merged_keys, force_cloud=True, pid_names=pid_names, running=running_names)
-            with lock:
-                self._json({"ok": True, "models": list(state["models"]) if models is not None else models,
-                            "note": state["model_note"], "last_scan": state["last_model_scan"]})
             return
         if path == "/api/conductor/seat":
             url = body.get("url")
@@ -1397,6 +1211,7 @@ def self_test():
     assert host_provider("api.anthropic.com") == "Anthropic"
     assert host_provider("2607:6bc0::10") == "Anthropic"
     assert host_provider("claude.ai") == "Anthropic"
+    assert host_provider("grok.com") == "xAI"
     assert host_provider("gemini.google.com") == "Google"
     assert host_provider("2001:4860:4826:200::") == "Google"
     assert host_provider("cloudcode-pa.googleapis.com") == "Google"
