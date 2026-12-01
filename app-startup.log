@@ -1,0 +1,601 @@
+
+> dev
+> vite dev --host 127.0.0.1 --port 8788
+
+
+  VITE v8.2.2  ready in 1373 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+8:07:28 PM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+8:41:28 PM [vite] (client) hmr update /src/styles.css?direct
+8:41:28 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component, /src/components/unknown-person.tsx
+8:41:28 PM [vite] (ssr) page reload src/lib/datacenter.ts
+8:41:28 PM [vite] (ssr) program reload
+8:41:28 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component, /src/components/unknown-person.tsx
+8:41:28 PM [vite] (ssr) page reload src/lib/local-events.ts
+9:22:07 PM [vite] (client) hmr update /src/styles.css?direct
+9:22:07 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component, /src/components/unknown-person.tsx
+9:22:07 PM [vite] (ssr) page reload src/lib/datacenter.ts
+9:22:07 PM [vite] (ssr) program reload
+9:22:07 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component, /src/components/unknown-person.tsx
+9:22:07 PM [vite] (ssr) page reload src/lib/local-events.ts
+9:22:07 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component, /src/components/unknown-person.tsx
+9:22:07 PM [vite] (ssr) page reload src/lib/local-events.ts
+9:22:07 PM [vite] (client) hmr update /src/styles.css?direct
+
+> dev
+> vite dev --host 127.0.0.1 --port 8788
+
+
+  VITE v8.2.2  ready in 1743 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+4:34:24 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+
+> dev
+> vite dev --host 127.0.0.1 --port 8788
+
+
+  VITE v8.2.2  ready in 1683 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+11:03:25 PM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+
+> dev
+> vite dev --host 127.0.0.1 --port 8788
+
+6:48:23 AM [vite] (client) Re-optimizing dependencies because lockfile has changed
+
+  VITE v8.2.2  ready in 1721 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+6:48:24 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+6:58:21 AM [vite] (client) dependencies optimized: @tanstack/router-core, @tanstack/router-core/isServer, @tanstack/router-core/ssr/client, seroval
+
+> dev
+> vite dev --host 127.0.0.1 --port 8788
+
+
+  VITE v8.2.2  ready in 1629 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+12:41:21 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+
+> dev
+> vite dev --host 127.0.0.1 --port 8788
+
+
+  VITE v8.2.2  ready in 1605 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+3:59:20 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+
+> dev
+> vite dev --host 127.0.0.1 --port 8788
+
+3:31:25 AM [vite] (client) Re-optimizing dependencies because lockfile has changed
+
+  VITE v8.2.2  ready in 858 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+3:31:26 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+3:31:52 AM [vite] (client) dependencies optimized: @tanstack/router-core, @tanstack/router-core/isServer, @tanstack/router-core/ssr/client, seroval
+
+> dev
+> vite dev --host 127.0.0.1 --port 8788
+
+
+  VITE v8.2.2  ready in 1027 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+6:37:15 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+npm notice run dev
+npm notice run vite dev --host 127.0.0.1 --port 8788
+
+  VITE v8.2.2  ready in 1684 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+3:40:07 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+npm notice run dev
+npm notice run vite dev --host 127.0.0.1 --port 8788
+
+  VITE v8.2.2  ready in 1873 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+11:45:22 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+npm notice run dev
+npm notice run vite dev --host 127.0.0.1 --port 8788
+
+  VITE v8.2.2  ready in 1629 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+4:52:34 PM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+npm notice run dev
+npm notice run vite dev --host 127.0.0.1 --port 8788
+
+  VITE v8.2.2  ready in 1680 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+10:06:52 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+npm notice run dev
+npm notice run vite dev --host 127.0.0.1 --port 8788
+
+  VITE v8.2.2  ready in 1157 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+12:48:19 PM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+3:10:01 PM [vite] (client) hmr update /src/styles.css?direct, /src/routes/reports.tsx?tsr-split=component, /src/routes/index.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component
+3:10:01 PM [vite] (ssr) page reload src/lib/ai-scan.ts
+3:10:01 PM [vite] (ssr) program reload
+3:10:01 PM [vite] (client) hmr update /src/styles.css?direct
+3:10:01 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/conductor.tsx?tsr-split=component, /src/routes/index.tsx?tsr-split=component, /src/routes/station.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/routes/reports.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx, /src/routes/ledger.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component
+3:10:01 PM [vite] (ssr) page reload src/lib/datacenter.ts
+3:10:01 PM [vite] (client) hmr update /src/styles.css?direct, /src/lib/error-component.tsx
+3:10:01 PM [vite] (ssr) page reload src/lib/error-component.tsx
+3:37:33 PM [vite] (client) hmr update /src/styles.css?direct
+3:37:33 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/conductor.tsx?tsr-split=component, /src/routes/index.tsx?tsr-split=component, /src/routes/station.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/routes/reports.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx, /src/routes/ledger.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component
+3:37:33 PM [vite] (ssr) page reload src/lib/datacenter.ts
+3:37:33 PM [vite] (ssr) program reload
+3:37:33 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/station.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/routes/conductor.tsx?tsr-split=component, /src/routes/reports.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx, /src/routes/ledger.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component
+3:37:33 PM [vite] (ssr) page reload src/lib/local-events.ts
+3:37:33 PM [vite] (client) hmr update /src/styles.css?direct
+3:38:07 PM [vite] (client) hmr update /src/styles.css?direct
+3:38:07 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/conductor.tsx?tsr-split=component, /src/routes/index.tsx?tsr-split=component, /src/routes/station.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/routes/reports.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx, /src/routes/ledger.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component
+3:38:07 PM [vite] (ssr) page reload src/lib/datacenter.ts
+3:38:07 PM [vite] (ssr) program reload
+3:38:07 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/station.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/routes/conductor.tsx?tsr-split=component, /src/routes/reports.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx, /src/routes/ledger.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component
+3:38:07 PM [vite] (ssr) page reload src/lib/local-events.ts
+3:38:07 PM [vite] (client) hmr update /src/styles.css?direct
+4:11:54 PM [vite] (client) hmr update /src/styles.css?direct
+4:11:54 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/conductor.tsx?tsr-split=component, /src/routes/index.tsx?tsr-split=component, /src/routes/station.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/routes/reports.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx, /src/routes/ledger.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component
+4:11:54 PM [vite] (ssr) page reload src/lib/datacenter.ts
+4:11:54 PM [vite] (ssr) program reload
+4:11:54 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/station.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/routes/conductor.tsx?tsr-split=component, /src/routes/reports.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx, /src/routes/ledger.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component
+4:11:54 PM [vite] (ssr) page reload src/lib/local-events.ts
+4:11:54 PM [vite] (client) hmr update /src/styles.css?direct
+4:12:32 PM [vite] (client) hmr update /src/styles.css?direct
+4:12:32 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/conductor.tsx?tsr-split=component, /src/routes/index.tsx?tsr-split=component, /src/routes/station.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/routes/reports.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx, /src/routes/ledger.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component
+4:12:32 PM [vite] (ssr) page reload src/lib/datacenter.ts
+4:12:32 PM [vite] (ssr) program reload
+4:12:32 PM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/station.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/routes/conductor.tsx?tsr-split=component, /src/routes/reports.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx, /src/routes/ledger.tsx?tsr-split=component, /src/routes/people.tsx?tsr-split=component
+4:12:32 PM [vite] (ssr) page reload src/lib/local-events.ts
+4:12:32 PM [vite] (client) hmr update /src/styles.css?direct
+npm notice run dev
+npm notice run vite dev --host 127.0.0.1 --port 8788
+
+  VITE v8.2.2  ready in 1630 ms
+
+  ➜  Local:   http://127.0.0.1:8788/
+5:18:54 AM [vite] (ssr) connected.
+Error: aborted
+    at abortIncoming (node:_http_server:912:17)
+    ... 2 lines matching cause stack trace ...
+    at TCP.<anonymous> (node:net:350:12) {
+  cause: Error: aborted
+      at abortIncoming (node:_http_server:912:17)
+      at socketOnClose (node:_http_server:905:3)
+      at Socket.emit (node:events:521:24)
+      at TCP.<anonymous> (node:net:350:12) {
+    code: 'ECONNRESET'
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+5:48:11 AM [vite] (client) hmr update /src/styles.css?direct
+5:48:11 AM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx
+5:48:11 AM [vite] (ssr) page reload src/lib/datacenter.ts
+5:48:11 AM [vite] (ssr) program reload
+5:48:11 AM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx
+5:48:11 AM [vite] (ssr) page reload src/lib/local-events.ts
+5:48:11 AM [vite] (client) hmr update /src/styles.css?direct
+6:22:31 AM [vite] (client) hmr update /src/styles.css?direct, /src/components/intro.tsx
+6:22:31 AM [vite] (ssr) page reload src/components/intro.tsx
+6:22:31 AM [vite] (ssr) program reload
+6:22:31 AM [vite] (client) hmr invalidate /src/components/intro.tsx Could not Fast Refresh ("introAlreadyPlayed" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+6:22:31 AM [vite] (client) hmr update /src/components/app-shell.tsx
+6:23:16 AM [vite] (client) hmr update /src/styles.css?direct, /src/components/intro.tsx
+6:23:16 AM [vite] (ssr) page reload src/components/intro.tsx
+6:23:16 AM [vite] (ssr) program reload
+6:23:16 AM [vite] (client) hmr invalidate /src/components/intro.tsx Could not Fast Refresh ("introAlreadyPlayed" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+6:23:16 AM [vite] (client) hmr update /src/components/app-shell.tsx
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx
+6:23:19 AM [vite] (ssr) page reload src/lib/conductor.ts
+[Error: JSONError { path: "/Users/EverettN/HONESTY/package.json", message: "key must be a string at line 10 column 1", line: 10, column: 1 }] {
+  cause: [Error: JSONError { path: "/Users/EverettN/HONESTY/package.json", message: "key must be a string at line 10 column 1", line: 10, column: 1 }] {
+    code: 'PLUGIN_ERROR',
+    pluginCode: 'GenericFailure',
+    plugin: 'builtin:vite-resolve',
+    hook: 'resolveId',
+    pos: 77,
+    runnerError: Error: RunnerError
+        at reviveInvokeError (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:557:64)
+        at Object.invoke (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:630:11)
+        at async ModuleRunner.getModuleInformation (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1213:7)
+        at async request (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1230:83)
+        at async eval (/Users/EverettN/HONESTY/src/components/app-shell.tsx:16:1)
+        at async ESModulesEvaluator.runInlinedModule (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1021:3)
+        at async ModuleRunner.directRequest (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1273:59)
+        at async ModuleRunner.cachedRequest (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1180:73)
+        at async eval (/Users/EverettN/HONESTY/src/routes/__root.tsx:2:1)
+        at async ESModulesEvaluator.runInlinedModule (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1021:3)
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+6:23:19 AM [vite] (client) Pre-transform error: JSONError { path: "/Users/EverettN/HONESTY/package.json", message: "key must be a string at line 10 column 1", line: 10, column: 1 }
+  Plugin: builtin:vite-resolve
+[Error: JSONError { path: "/Users/EverettN/HONESTY/package.json", message: "key must be a string at line 10 column 1", line: 10, column: 1 }] {
+  cause: [Error: JSONError { path: "/Users/EverettN/HONESTY/package.json", message: "key must be a string at line 10 column 1", line: 10, column: 1 }] {
+    code: 'PLUGIN_ERROR',
+    pluginCode: 'GenericFailure',
+    plugin: 'builtin:vite-resolve',
+    hook: 'resolveId',
+    pos: 77,
+    runnerError: Error: RunnerError
+        at reviveInvokeError (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:557:64)
+        at Object.invoke (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:630:11)
+        at async ModuleRunner.getModuleInformation (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1213:7)
+        at async request (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1230:83)
+        at async eval (/Users/EverettN/HONESTY/src/components/app-shell.tsx:16:1)
+        at async ESModulesEvaluator.runInlinedModule (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1021:3)
+        at async ModuleRunner.directRequest (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1273:59)
+        at async ModuleRunner.cachedRequest (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1180:73)
+        at async eval (/Users/EverettN/HONESTY/src/routes/__root.tsx:2:1)
+        at async ESModulesEvaluator.runInlinedModule (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/module-runner.js:1021:3)
+  },
+  status: 500,
+  statusText: undefined,
+  headers: undefined,
+  data: undefined,
+  body: undefined,
+  unhandled: true
+}
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx
+6:23:19 AM [vite] (ssr) page reload src/lib/store.ts
+6:23:19 AM [vite] vite.config.ts changed, restarting server...
+failed to load config from /Users/EverettN/HONESTY/vite.config.ts
+6:23:19 AM [vite] Build failed with 1 error:
+
+[31m[UNHANDLEABLE_ERROR] [0mSomething went wrong inside rolldown, please report this problem at https://github.com/rolldown/rolldown/issues.
+JSONError { path: "/Users/EverettN/HONESTY/package.json", message: "key must be a string at line 10 column 1", line: 10, column: 1 }
+
+6:23:19 AM [vite] server restart failed
+Error: Error transforming route file /Users/EverettN/HONESTY/src/routes/index.tsx: SyntaxError: Unexpected token (206:1),Error transforming route file /Users/EverettN/HONESTY/src/routes/station.tsx: SyntaxError: Unexpected token (98:1)
+    at file:///Users/EverettN/HONESTY/node_modules/@tanstack/router-generator/dist/esm/generator.js:143:13
+Error: Error transforming route file /Users/EverettN/HONESTY/src/routes/index.tsx: SyntaxError: Unexpected token (206:1),Error transforming route file /Users/EverettN/HONESTY/src/routes/station.tsx: SyntaxError: Unexpected token (98:1)
+    at file:///Users/EverettN/HONESTY/node_modules/@tanstack/router-generator/dist/esm/generator.js:143:13
+Error: Error transforming route file /Users/EverettN/HONESTY/src/routes/index.tsx: SyntaxError: Unexpected token (206:1),Error transforming route file /Users/EverettN/HONESTY/src/routes/station.tsx: SyntaxError: Unexpected token (98:1)
+    at file:///Users/EverettN/HONESTY/node_modules/@tanstack/router-generator/dist/esm/generator.js:143:13
+Error: Error transforming route file /Users/EverettN/HONESTY/src/routes/index.tsx: SyntaxError: Unexpected token (206:1),Error transforming route file /Users/EverettN/HONESTY/src/routes/station.tsx: SyntaxError: Unexpected token (98:1)
+    at file:///Users/EverettN/HONESTY/node_modules/@tanstack/router-generator/dist/esm/generator.js:143:13
+Error: Error transforming route file /Users/EverettN/HONESTY/src/routes/index.tsx: SyntaxError: Unexpected token (206:1),Error transforming route file /Users/EverettN/HONESTY/src/routes/station.tsx: SyntaxError: Unexpected token (98:1)
+    at file:///Users/EverettN/HONESTY/node_modules/@tanstack/router-generator/dist/esm/generator.js:143:13
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/__root.tsx
+6:23:19 AM [vite] (ssr) page reload src/routes/__root.tsx
+6:23:19 AM [vite] (ssr) program reload
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/index.tsx, /src/routes/index.tsx?tsr-split=component
+6:23:19 AM [vite] (ssr) page reload src/routes/index.tsx
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/station.tsx
+6:23:19 AM [vite] (ssr) page reload src/routes/station.tsx
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/systems.tsx, /src/routes/systems.tsx?tsr-split=component
+6:23:19 AM [vite] (ssr) page reload src/routes/systems.tsx
+6:23:19 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/wire.tsx
+6:23:19 AM [vite] (ssr) page reload src/routes/wire.tsx
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) page reload screenshots/.gitkeep
+6:24:47 AM [vite] (client) page reload screenshots/app-builder-built.json
+6:24:47 AM [vite] (client) page reload screenshots/app-builder-preview.json
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx
+6:24:47 AM [vite] (ssr) page reload src/lib/conductor.ts
+6:24:47 AM [vite] (client) page reload src/lib/og/site.json
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct, /src/components/app-shell.tsx, /src/routes/index.tsx?tsr-split=component, /src/routes/systems.tsx?tsr-split=component, /src/components/unknown-person.tsx, /src/components/scam-card.tsx
+6:24:47 AM [vite] (ssr) page reload src/lib/store.ts
+6:24:47 AM [vite] vite.config.ts changed, restarting server...
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/__root.tsx
+6:24:47 AM [vite] (ssr) page reload src/routes/__root.tsx
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/index.tsx, /src/routes/index.tsx?tsr-split=component
+6:24:47 AM [vite] (ssr) page reload src/routes/index.tsx
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/station.tsx
+6:24:47 AM [vite] (ssr) page reload src/routes/station.tsx
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/systems.tsx, /src/routes/systems.tsx?tsr-split=component
+6:24:47 AM [vite] (ssr) page reload src/routes/systems.tsx
+6:24:47 AM [vite] (client) hmr update /src/styles.css?direct, /src/routes/wire.tsx
+6:24:47 AM [vite] (ssr) page reload src/routes/wire.tsx
+6:24:48 AM [vite] server restarted.
+6:26:31 AM [vite] vite.config.ts changed, restarting server...
+6:26:31 AM [vite] (client) Re-optimizing dependencies because vite config has changed
+6:26:31 AM [vite] server restarted.
+(!) Failed to run dependency scan. Skipping dependency pre-bundling. Error:   Failed to scan for dependencies from entries:
+  /Users/EverettN/HONESTY/node_modules/@tanstack/react-start/dist/plugin/default-entry/client.tsx
+/Users/EverettN/HONESTY/src/router.tsx
+
+  Build failed with 2 errors:
+
+[31m[PARSE_ERROR] [0mEncountered diff marker
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m src/lib/datacenter.ts:60:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m60 │[0m <<<<<<<[38;5;249m [0m[38;5;249mH[0m[38;5;249mE[0m[38;5;249mA[0m[38;5;249mD[0m
+ [38;5;240m   │[0m ───┬───  
+ [38;5;240m   │[0m    ╰───── between this marker and `=======` is the code that we're merging into
+ [38;5;246m61 │[0m =======
+ [38;5;240m   │[0m ───┬───  
+ [38;5;240m   │[0m    ╰───── between this marker and `>>>>>>>` is the incoming code
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: Conflict markers indicate that a merge was started but could not be completed due to merge conflicts.
+ [38;5;240m   │[0m       To resolve a conflict, keep only the code you want and then delete the lines containing conflict markers.
+ [38;5;240m   │[0m       If you're having merge conflicts after pulling new code, the top section is the code you already had and the bottom section is the remote code.
+ [38;5;240m   │[0m       If you're in the middle of a rebase, the top section is the code being rebased onto and the bottom section is the code coming from the current commit being rebased.
+ [38;5;240m   │[0m       If you have nested conflicts, resolve the outermost conflict first.
+[38;5;246m────╯[0m
+
+[31m[PARSE_ERROR] [0mUnexpected token
+     [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m src/lib/local-events.ts:106:3 [38;5;246m][0m
+     [38;5;246m│[0m
+ [38;5;246m106 │[0m [38;5;249m<[0m[38;5;249m<[0m<<[38;5;249m<[0m[38;5;249m<[0m[38;5;249m<[0m[38;5;249m [0m[38;5;249mH[0m[38;5;249mE[0m[38;5;249mA[0m[38;5;249mD[0m
+ [38;5;240m    │[0m   ─┬  
+ [38;5;240m    │[0m    ╰── 
+[38;5;246m─────╯[0m
+
+    at aggregateBindingErrorsIntoJsError (file:///Users/EverettN/HONESTY/node_modules/rolldown/dist/shared/error-BP8lJHle.mjs:48:18)
+    at unwrapBindingResult (file:///Users/EverettN/HONESTY/node_modules/rolldown/dist/shared/error-BP8lJHle.mjs:18:128)
+    at scan (file:///Users/EverettN/HONESTY/node_modules/rolldown/dist/experimental-index.mjs:237:3)
+    at async Object.build (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/chunks/node.js:31493:3)
+    at async scan (file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/chunks/node.js:31432:4)
+    at async file:///Users/EverettN/HONESTY/node_modules/vite/dist/node/chunks/node.js:34462:15
