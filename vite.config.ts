@@ -79,7 +79,7 @@ export default defineConfig(({ command, isPreview }) => ({
             // deploy path is untouched. The container build sets
             // NITRO_PRESET=node-server so the same tree yields a server
             // that listens instead of a Vercel function bundle.
-            preset: process.env.NITRO_PRESET ?? "vercel",
+            preset: process.env.NITRO_PRESET ?? "node-server",
             // No serverDir. It existed to auto-register server/middleware/*,
             // which held nothing but the platform's PWA middleware — the half
             // that rewrote the head of every document served. That is gone, and
