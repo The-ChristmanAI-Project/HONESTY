@@ -238,7 +238,6 @@ def match_ai(proc):
     for name, aliases in CATALOG:
         for alias in [name.lower(), *aliases]:
             if alias and _word(alias, hay):
-                if alias == "grok" and "grok_seat" in hay: continue
                 return name
     return None
 
@@ -1096,7 +1095,6 @@ def self_test():
     assert host_provider("bedrock-runtime.us-east-1.amazonaws.com") == "AWS"
     assert host_provider("chrome.google.com") is None
     assert match_ai({"name": "grok", "cmd": "grok"}) == "Grok"
-    assert match_ai({"name": "python3", "cmd": "python3 /Users/EverettN/mcp-media-ingestor/grok_seat.py"}) is None
     assert match_ai({"name": "Google Chrome", "cmd": "Google Chrome https://gemini.google.com"}) is None
     assert match_ai({"name": "Google Chrome", "cmd": "Google Chrome https://chatgpt.com"}) is None
     assert match_ai({"name": "ChatGPT", "cmd": "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"}) == "ChatGPT"
@@ -1141,7 +1139,7 @@ def self_test():
         assert model_role(mid) == "reasoning" and keep_reachable(mid), mid
     assert model_role("gemini-4-hydrogen") == "chat" and keep_reachable("gemini-4-hydrogen")
     parsed = connection_from_lsof(
-        "Google 10826 EverettN 30u IPv6 0x1 0t0 TCP "
+        "Google 10826 localuser 30u IPv6 0x1 0t0 TCP "
         "[2607:fb91::1]:52202->[2606:4700:4408::ac40:9bd1]:443 (ESTABLISHED)"
     )
     assert parsed and parsed["remote"] == "[2606:4700:4408::ac40:9bd1]:443"
@@ -1192,7 +1190,7 @@ def self_test():
     walk_models({
         "cachedGrowthBookFeatures": {"model": "claude-opus-4-7"},
         "lastModelUsage": {"claude-fable-5": {"inputTokens": 1}},
-        "projects": {"/Users/EverettN/BROCKSTON": {"lastModelUsage": {"claude-fable-5": {}}}},
+        "projects": {"/tmp/sample-project": {"lastModelUsage": {"claude-fable-5": {}}}},
         "clientDataCacheSlots": {
             "old": {"model": "claude-fable-5-1", "at": old_ms},
             "later": {"model": "claude-fable-5-1", "at": now_ms},
