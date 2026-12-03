@@ -11,10 +11,18 @@ async function isArmed() {
 }
 
 function detectBrowserName() {
-  const ua = navigator.userAgent;
-  if (ua.includes("Edg/")) return "Edge";
-  if (ua.includes("Brave")) return "Brave";
-  if (ua.includes("Chrome/")) return "Chrome";
+  try {
+    const nav = self.navigator || {};
+    const brands = (nav.userAgentData && nav.userAgentData.brands) || [];
+    const names = brands.map((b) => b.brand || "");
+    if (names.some((n) => /Edge/i.test(n))) return "Edge";
+    if (names.some((n) => /Brave/i.test(n))) return "Brave";
+    if (names.some((n) => /Chrom/i.test(n))) return "Chrome";
+    const ua = nav.userAgent || "";
+    if (ua.includes("Edg/")) return "Edge";
+    if (ua.includes("Brave")) return "Brave";
+    if (ua.includes("Chrome/")) return "Chrome";
+  } catch {}
   return "Browser";
 }
 
@@ -181,23 +189,31 @@ async function reportToLocal(reason = "event") {
   return { ...payload, localReachable, lastError };
 }
 
+// Never let a report failure surface as an uncaught promise in the service worker
+function safeReport(reason) {
+  return reportToLocal(reason).catch((err) => {
+    console.warn("Tab Watch report failed:", err);
+    return { localReachable: false, lastError: String(err && err.message || err) };
+  });
+}
+
 function scheduleReport(reason) {
   clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => reportToLocal(reason), 350);
+  debounceTimer = setTimeout(() => safeReport(reason), 350);
 }
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
-  reportToLocal("install");
+  safeReport("install");
 });
 
 chrome.runtime.onStartup.addListener(() => {
   chrome.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
-  reportToLocal("startup");
+  safeReport("startup");
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === HEARTBEAT_ALARM) reportToLocal("heartbeat");
+  if (alarm.name === HEARTBEAT_ALARM) safeReport("heartbeat");
 });
 
 chrome.tabs.onCreated.addListener(() => scheduleReport("created"));
@@ -212,12 +228,12 @@ chrome.windows.onFocusChanged.addListener(() => scheduleReport("focus"));
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === "REPORT_NOW") {
-    reportToLocal("manual").then(sendResponse);
+    safeReport("manual").then(sendResponse);
     return true;
   }
   if (msg?.type === "SET_ARMED") {
     chrome.storage.local.set({ armed: Boolean(msg.armed) }).then(() => {
-      reportToLocal("arm-toggle").then(sendResponse);
+      safeReport("arm-toggle").then(sendResponse);
     });
     return true;
   }
