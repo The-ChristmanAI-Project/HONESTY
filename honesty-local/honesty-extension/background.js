@@ -6,8 +6,13 @@ const HEARTBEAT_ALARM = "honesty-tab-heartbeat";
 let debounceTimer = null;
 
 async function isArmed() {
-  const { armed } = await chrome.storage.local.get({ armed: true });
-  return Boolean(armed);
+  try {
+    const { armed } = await chrome.storage.local.get({ armed: true });
+    return Boolean(armed);
+  } catch (err) {
+    console.warn("Tab Watch: storage read failed, staying armed:", err);
+    return true;
+  }
 }
 
 function detectBrowserName() {
@@ -170,9 +175,13 @@ async function reportToLocal(reason = "event") {
     lastError = "Honesty Local unreachable on 127.0.0.1:8787";
   }
 
-  await chrome.storage.local.set({
-    lastState: { ...payload, localReachable, lastError }
-  });
+  try {
+    await chrome.storage.local.set({
+      lastState: { ...payload, localReachable, lastError }
+    });
+  } catch (err) {
+    console.warn("Tab Watch: storage write failed (disk I/O), report still sent:", err);
+  }
 
   if (!armed) {
     chrome.action.setBadgeText({ text: "OFF" });
