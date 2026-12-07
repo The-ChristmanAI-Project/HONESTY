@@ -1,6 +1,5 @@
 import { toast } from "sonner";
-import { probeBody, reasoningLine } from "./datacenter";
-import { readVault, seatedCount, type KeyVault } from "./keys";
+import { reasoningLine } from "./datacenter";
 import { eventsFromLocal, type LocalSnapshot } from "./local-events";
 import { useStation } from "./store";
 
@@ -66,29 +65,21 @@ export async function pullLocal(): Promise<boolean> {
   return true;
 }
 
-export async function probeDatacenter(vault?: KeyVault): Promise<boolean> {
-  const seated = vault ?? readVault();
+/**
+ * Ask Honesty Local to scan now: the process list, the live connections, and
+ * the models picked on this computer. It reads which model is answering
+ * without any key. No key leaves this browser.
+ */
+export async function scanNow(): Promise<boolean> {
   try {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 9000);
-    const res = await fetch(`${LOCAL_URL}/api/models/probe`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(probeBody(seated)),
-      signal: ctrl.signal,
-    });
+    const res = await fetch(`${LOCAL_URL}/api/scan`, { method: "POST", signal: ctrl.signal });
     window.clearTimeout(timer);
     if (!res.ok) return false;
-    const snap = await probeLocal();
-    if (snap) applySnap(snap);
+    applySnap((await res.json()) as LocalSnapshot);
     return true;
   } catch {
     return false;
   }
-}
-
-export async function pullDatacenterIfKeyed(): Promise<void> {
-  if (!useStation.getState().localSeated) return;
-  if (seatedCount(readVault()) === 0) return;
-  await probeDatacenter();
 }

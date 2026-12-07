@@ -28,7 +28,7 @@ import {
   type KeyVault,
 } from "@/lib/keys";
 import { liveModels } from "@/lib/datacenter";
-import { probeDatacenter } from "@/lib/local-agent";
+import { scanNow } from "@/lib/local-agent";
 import { useStation } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -88,8 +88,8 @@ function KeysPage() {
     <div className="mx-auto max-w-3xl">
       <PageHeader kicker="Keys" title="Drop them here.">
         NVIDIA, Ollama, AWS, OpenAI, Anthropic. They stay in this browser. They do not go to
-        GitHub or the ledger. Honesty Local on 8787 can use them once, in memory, to see
-        which model is answering. This desk is 8788.
+        GitHub, the ledger, or Honesty Local. Honesty Local on 8787 reads which model is
+        answering without them. This desk is 8788.
       </PageHeader>
 
       <div
@@ -143,12 +143,12 @@ function KeysPage() {
         disabled={!localSeated || probing}
         onClick={() => {
           setProbing(true);
-          void probeDatacenter(vault).then((ok) => {
+          void scanNow().then((ok) => {
             setProbing(false);
             const n = liveModels(useStation.getState().datacenterModels).length;
             toast(
               ok
-                ? `Read ${n} model${n === 1 ? "" : "s"}. Keys were not written to disk.`
+                ? `Read ${n} model${n === 1 ? "" : "s"} answering. No key left this browser.`
                 : localSeated
                   ? "Honesty Local did not answer."
                   : "Start Honesty Local first.",

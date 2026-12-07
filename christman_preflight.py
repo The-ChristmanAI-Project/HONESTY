@@ -700,7 +700,6 @@ def live_local():
                 ("POST", "/api/scan", {}, lambda c, b: c == 200 and json.loads(b).get("last_scan")),
                 ("POST", "/api/tabs", {"source": "christman-preflight", "tabs": [], "matched": [], "totalTabs": 0},
                  lambda c, b: c == 200 and json.loads(b).get("ok") is True),
-                ("POST", "/api/bench", None, lambda c, b: c == 400 and "No recording" in b),
                 ("POST", "/api/conductor/ingest", {"name": "Christman Preflight", "summary": "Preflight ruling."},
                  lambda c, b: c == 200 and json.loads(b).get("ok") is True),
             ]

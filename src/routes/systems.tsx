@@ -17,7 +17,7 @@ import {
   statusLabel,
 } from "@/lib/datacenter";
 import { SOURCE_LABEL } from "@/lib/github";
-import { probeDatacenter } from "@/lib/local-agent";
+import { scanNow } from "@/lib/local-agent";
 import { pullTheRecord } from "@/lib/pull";
 import { useStation } from "@/lib/store";
 import { relTime } from "@/lib/time";
@@ -109,7 +109,7 @@ function SystemsPage() {
             disabled={!localSeated || probing}
             onClick={() => {
               setProbing(true);
-              void probeDatacenter().then((ok) => {
+              void scanNow().then((ok) => {
                 setProbing(false);
                 const n = liveModels(useStation.getState().datacenterModels).length;
                 toast(

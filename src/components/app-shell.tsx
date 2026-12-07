@@ -16,7 +16,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Intro, introAlreadyPlayed } from "@/components/intro";
 import { DESK_BIND, LOCAL_BIND } from "@/lib/conductor";
 import { canPickFolder, hasFolder, scanFolder } from "@/lib/folder-watch";
-import { pullDatacenterIfKeyed, pullLocal } from "@/lib/local-agent";
+import { pullLocal } from "@/lib/local-agent";
 import { pullTheRecord } from "@/lib/pull";
 import { useStation } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -75,12 +75,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     const id = window.setInterval(() => {
       void pullLocal();
     }, 8000);
-    const models = window.setInterval(() => {
-      void pullDatacenterIfKeyed();
-    }, 60000);
     return () => {
       window.clearInterval(id);
-      window.clearInterval(models);
     };
   }, [hydrated]);
 

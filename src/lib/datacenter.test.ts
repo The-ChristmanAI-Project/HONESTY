@@ -6,7 +6,6 @@ import {
   fromTheirComputers,
   modelsThrough,
   liveModels,
-  probeBody,
   reasoningLine,
   reasoningNow,
   statusLabel,
@@ -52,21 +51,6 @@ describe("datacenter model watch", () => {
     assert.equal(companyComputers("Anthropic"), "Anthropic's computers");
     assert.equal(companyComputers("Ollama"), "Ollama's cloud");
     assert.equal(companyComputers("Google"), "Google's computers");
-  });
-
-  it("sends seated keys to Honesty Local without extra fields", () => {
-    const body = probeBody({
-      nvidia: "nvapi-test",
-      ollama: "",
-      openai: "",
-      anthropic: "sk-ant-test",
-      awsAccessKeyId: "",
-      awsSecretAccessKey: "",
-      awsRegion: "",
-    });
-    assert.equal(body.nvidia, "nvapi-test");
-    assert.equal(body.anthropic, "sk-ant-test");
-    assert.equal(body.awsRegion, "us-east-1");
   });
 
   it("writes a live ledger line for the datacenter model", () => {

@@ -33,26 +33,6 @@ export function reasoningLine(models: Model[]): string | null {
   return `${current.name} @ ${where}${via}`;
 }
 
-export function probeBody(vault: {
-  nvidia: string;
-  ollama: string;
-  openai: string;
-  anthropic: string;
-  awsAccessKeyId: string;
-  awsSecretAccessKey: string;
-  awsRegion: string;
-}): Record<string, string> {
-  return {
-    nvidia: vault.nvidia,
-    ollama: vault.ollama,
-    openai: vault.openai,
-    anthropic: vault.anthropic,
-    awsAccessKeyId: vault.awsAccessKeyId,
-    awsSecretAccessKey: vault.awsSecretAccessKey,
-    awsRegion: vault.awsRegion || "us-east-1",
-  };
-}
-
 export function statusLabel(model: Model): string {
   if (model.status === "in_use") {
     return model.where === "datacenter" ? "answering now" : "on this computer";

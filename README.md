@@ -116,7 +116,6 @@ Desk: `http://127.0.0.1:8788` · Local: `http://127.0.0.1:8787` · ledger in the
 
 - Local page at [http://127.0.0.1:8787](http://127.0.0.1:8787)
 - Armed scan every 8 seconds while the watch is on (process list, Ollama/NIM, live company sessions)
-- Company catalogs (NVIDIA, OpenAI, Anthropic, xAI, Bedrock) at most once a minute, or when the desk asks
 - Ledger written next to the script as `honesty-ledger.json`
 - Downloadable text report at `/api/report.txt`
 
@@ -130,7 +129,6 @@ Desk: `http://127.0.0.1:8788` · Local: `http://127.0.0.1:8787` · ledger in the
 | `GET` | `/api/models` | Models only (JSON) |
 | `GET` | `/api/conductor` | Conductor-shaped snapshot (JSON) |
 | `POST` | `/api/scan` | Scan now |
-| `POST` | `/api/models/probe` | Body is seated keys from the desk. Used in memory. Never written to disk. |
 | `POST` | `/api/arm` | Body `{ "armed": true \| false }` |
 | `POST` | `/api/conductor/seat` | Body `{ "url": "https://…/ingest" }` |
 | `POST` | `/api/conductor/ingest` | Conductor ruling into the Local ledger |
@@ -154,7 +152,6 @@ A match is recorded as **start** when it appears and **stop** when it leaves the
 ```
 honesty-local/
   honesty.py              # the watcher (Python 3, stdlib only)
-  bench.py                # the recording bench it imports (stdlib only)
   honesty-extension/      # Honesty Tab Watch for Chrome, reports tabs to 8787
   Start Honesty.bat       # Windows launcher
   Start Honesty.command   # macOS launcher
@@ -197,7 +194,7 @@ npm run test
 |---|---|---|
 | `/` | Desk | Home of the watch. **On your computer** vs **from their computers**. People you don’t know. |
 | `/conductor` | Conductor | Honesty reports here. Named programs on this computer, and which model is answering. |
-| `/keys` | Keys | NVIDIA, Ollama, AWS, OpenAI, Anthropic. This browser only. **See which model** sends keys to Local on loopback, in memory, never to disk. |
+| `/keys` | Keys | NVIDIA, Ollama, AWS, OpenAI, Anthropic. This browser only. **See which model** asks Local to scan now. No key leaves the browser. |
 | `/station` | Station | Home-station settings, poll interval, GitHub user and org. |
 | `/systems` | AIs | Named AI systems. Programs here vs the model on the company’s computers. |
 | `/ledger` | Ledger | Every recorded movement. |
