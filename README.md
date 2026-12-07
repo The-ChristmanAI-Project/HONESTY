@@ -40,6 +40,7 @@ When Honesty Local is up, the desk polls `http://127.0.0.1:8787`. The desk split
 | Current (local station on 8765) | `2d7fe94` | **987** |
 | Current (bench hears and watches a recording) | `8c3453c` | **1015** |
 | Current (tab watch on /api/tabs) | `760f978` | **1403** |
+| Current (bench moved to THEBENCH, no key leaves the desk) | `4c18afa` | **1372** |
 
 ---
 
