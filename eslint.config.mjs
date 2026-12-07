@@ -12,6 +12,10 @@ export default tseslint.config(
       "dist/**",
       ".output/**",
       ".nitro/**",
+      // Built output and local scratch. Lint reads source, never a bundle.
+      ".vercel/**",
+      "artifacts/**",
+      ".local/**",
       "node_modules/**",
       "src/routeTree.gen.ts",
     ],
@@ -39,6 +43,13 @@ export default tseslint.config(
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
       "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  // Honesty Tab Watch runs inside Chrome, where `chrome` is a global.
+  {
+    files: ["honesty-local/honesty-extension/**/*.js"],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.webextensions },
     },
   },
   // Disable rules that conflict with Prettier formatting.

@@ -17,3 +17,6 @@ honesty-local/*.json.tmp
 artifacts/
 .output/
 __pycache__/
+# Runtime logs startup.sh appends to. They stay on disk, off git.
+app-startup.log
+honesty-local/*.log

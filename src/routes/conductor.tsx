@@ -86,7 +86,7 @@ function ConductorPage() {
     };
   }, []);
 
-  const beings = feed?.beings ?? [];
+  const beings = useMemo(() => feed?.beings ?? [], [feed]);
   const running = feed?.running ?? [];
   const ranked = useMemo(
     () =>

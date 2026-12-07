@@ -86,7 +86,6 @@ export function statusFor(opts: {
 }
 
 export function feedFromLocal(snap: LocalSnapshot): ConductorFeed {
-  const runningNames = new Set((snap.running ?? []).map((row) => row.name));
   const seen = snap.seen ?? [];
   const beings: ConductorBeing[] = [];
   const used = new Set<string>();

@@ -27,7 +27,9 @@ function detectBrowserName() {
     if (ua.includes("Edg/")) return "Edge";
     if (ua.includes("Brave")) return "Brave";
     if (ua.includes("Chrome/")) return "Chrome";
-  } catch {}
+  } catch {
+    /* No navigator in this worker. Say Browser, not a guess. */
+  }
   return "Browser";
 }
 
@@ -95,7 +97,11 @@ async function collectAllTabs() {
 
   for (const tab of tabs) {
     let host = "";
-    try { host = tab.url ? new URL(tab.url).host : ""; } catch {}
+    try {
+      host = tab.url ? new URL(tab.url).host : "";
+    } catch {
+      /* A tab with no readable URL keeps an empty host. */
+    }
 
     const ai = matchTabUrl(tab.url);
     let model = null;
@@ -241,9 +247,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
   if (msg?.type === "SET_ARMED") {
-    chrome.storage.local.set({ armed: Boolean(msg.armed) }).then(() => {
-      safeReport("arm-toggle").then(sendResponse);
-    });
+    chrome.storage.local
+      .set({ armed: Boolean(msg.armed) })
+      .catch((err) => {
+        console.warn("Tab Watch: storage write failed, toggle not saved:", err);
+      })
+      .then(() => safeReport("arm-toggle").then(sendResponse));
     return true;
   }
 });

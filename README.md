@@ -39,6 +39,7 @@ When Honesty Local is up, the desk polls `http://127.0.0.1:8787`. The desk split
 | Current (only the model answering now) | `5cd79bd` | **984** |
 | Current (local station on 8765) | `2d7fe94` | **987** |
 | Current (bench hears and watches a recording) | `8c3453c` | **1015** |
+| Current (tab watch on /api/tabs) | `760f978` | **1403** |
 
 ---
 
@@ -134,6 +135,8 @@ Desk: `http://127.0.0.1:8788` · Local: `http://127.0.0.1:8787` · ledger in the
 | `POST` | `/api/conductor/seat` | Body `{ "url": "https://…/ingest" }` |
 | `POST` | `/api/conductor/ingest` | Conductor ruling into the Local ledger |
 | `GET` | `/api/report.txt` | Plain-text report |
+| `GET` | `/api/tabs` | The last tab report from Honesty Tab Watch (JSON) |
+| `POST` | `/api/tabs` | Honesty Tab Watch sends the open tabs and the named AIs in them |
 | `OPTIONS` | any of the above | CORS preflight so the web desk can read Local |
 
 CORS is open so the hosted desk can call localhost. Mixed-content rules still apply: an `https://` desk may be blocked from `http://127.0.0.1`. If that happens, open the desk on `http://localhost` or use the Local page itself.
@@ -151,6 +154,8 @@ A match is recorded as **start** when it appears and **stop** when it leaves the
 ```
 honesty-local/
   honesty.py              # the watcher (Python 3, stdlib only)
+  bench.py                # the recording bench it imports (stdlib only)
+  honesty-extension/      # Honesty Tab Watch for Chrome, reports tabs to 8787
   Start Honesty.bat       # Windows launcher
   Start Honesty.command   # macOS launcher
   THIS IS YOURS.txt       # short owner note
@@ -268,12 +273,11 @@ HONESTY/
       ai-scan.ts            # named AI catalog + matching
       store.ts              # station state (Zustand)
       github.ts             # GitHub pull
-      comms.ts / wire-map.ts
+      comms.ts
       folder-watch.ts
       report.ts
     components/
   public/                   # brand mark and static files
-  server/                   # desk server bits
   migrations/
 ```
 
